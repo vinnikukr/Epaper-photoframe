@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "display": {
+    "profile": "bwr-880x528",
+    "width": 880,
+    "height": 528,
+    "palette": "BWR"
+  },
+  "horizontal": "https://www.dropbox.com/.../list_horizontal.txt?dl=1",
+  "vertical": "https://www.dropbox.com/.../list_vertical.txt?dl=1"
+}

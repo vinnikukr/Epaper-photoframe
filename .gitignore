@@ -1,0 +1,6 @@
+# Local ESPHome credentials and generated build data
+secrets.yaml
+.esphome/
+**/.esphome/
+__pycache__/
+*.py[cod]

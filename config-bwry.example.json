@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "display": {
+    "profile": "bwry-800x480",
+    "width": 800,
+    "height": 480,
+    "palette": "BWRY"
+  },
+  "horizontal": "https://www.dropbox.com/.../list_horizontal.txt?dl=1",
+  "vertical": "https://www.dropbox.com/.../list_vertical.txt?dl=1"
+}

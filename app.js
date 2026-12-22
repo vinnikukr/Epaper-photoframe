@@ -1,0 +1,1607 @@
+(() => {
+  "use strict";
+
+  const CONFIG = window.EPAPER_CONFIG || {};
+  const APP_KEY = String(CONFIG.DROPBOX_APP_KEY || "").trim();
+  const REDIRECT_URI = String(CONFIG.DROPBOX_REDIRECT_URI || "").trim() || `${window.location.origin}${window.location.pathname}`;
+  const SCOPES = [
+    "account_info.read",
+    "files.metadata.read",
+    "files.content.read",
+    "files.content.write",
+    "sharing.read",
+    "sharing.write"
+  ];
+  const API = "https://api.dropboxapi.com/2";
+  const CONTENT_API = "https://content.dropboxapi.com/2";
+  const SESSION_TOKEN_KEY = "epaper_dropbox_access_token";
+  const SESSION_EXPIRY_KEY = "epaper_dropbox_token_expiry";
+  const PKCE_VERIFIER_KEY = "epaper_dropbox_pkce_verifier";
+  const OAUTH_STATE_KEY = "epaper_dropbox_oauth_state";
+  const HISTORY_PATH = String(CONFIG.HISTORY_PATH || "/history.json");
+  const CONFIG_PATH = String(CONFIG.CONFIG_PATH || "/config.json");
+  const HISTORY_VERSION = 1;
+  const DEFAULT_PROFILES = CONFIG.DISPLAY_PROFILES || {
+    "bwr-880x528": { name: "BWR · 880 × 528", width: 880, height: 528, palette: "BWR" },
+    "bwry-800x480": { name: "BWRY · 800 × 480", width: 800, height: 480, palette: "BWRY" }
+  };
+  const PALETTES = CONFIG.PALETTES || {
+    BWR: [{ name: "Чорний", hex: "#000000" }, { name: "Білий", hex: "#FFFFFF" }, { name: "Червоний", hex: "#FF0000" }],
+    BWRY: [{ name: "Чорний", hex: "#000000" }, { name: "Білий", hex: "#FFFFFF" }, { name: "Червоний", hex: "#FF0000" }, { name: "Жовтий", hex: "#FFFF00" }]
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    loginView: $("loginView"), appView: $("appView"), loginButton: $("loginButton"), logoutButton: $("logoutButton"),
+    accountBadge: $("accountBadge"), accountEmail: $("accountEmail"), configWarning: $("configWarning"), loginMessage: $("loginMessage"),
+    profileSettingsButton: $("profileSettingsButton"), profileSettingsArea: $("profileSettingsArea"), profileSetupIntro: $("profileSetupIntro"),
+    appLoadingPanel: $("appLoadingPanel"), appLoadingTitle: $("appLoadingTitle"), appLoadingDescription: $("appLoadingDescription"), retryBootstrapButton: $("retryBootstrapButton"),
+    welcomeRow: document.querySelector(".welcome-row"), workspaceGrid: document.querySelector(".workspace-grid"), appFooter: document.querySelector(".app-footer"),
+    photoInput: $("photoInput"), dropZone: $("dropZone"), editor: $("editor"), editorTitle: $("editorTitle"),
+    cropCanvas: $("cropCanvas"), zoomSlider: $("zoomSlider"), zoomValue: $("zoomValue"), thresholdSlider: $("thresholdSlider"), thresholdValue: $("thresholdValue"), targetDimensions: $("targetDimensions"), targetPaletteNote: $("targetPaletteNote"),
+    displayProfile: $("displayProfile"), customProfileFields: $("customProfileFields"), customWidth: $("customWidth"), customHeight: $("customHeight"), customPalette: $("customPalette"), profileSummary: $("profileSummary"), saveDisplayProfile: $("saveDisplayProfile"), paletteRow: $("paletteRow"),
+    configJsonUrl: $("configJsonUrl"), copyConfigUrl: $("copyConfigUrl"),
+    processedPanel: $("processedPanel"), resultCanvas: $("resultCanvas"), processButton: $("processButton"),
+    saveButton: $("saveButton"), cancelPhotoButton: $("cancelPhotoButton"), editAgainButton: $("editAgainButton"),
+    startOverButton: $("startOverButton"), refreshButton: $("refreshButton"), photoGrid: $("photoGrid"),
+    libraryLoading: $("libraryLoading"), libraryEmpty: $("libraryEmpty"), horizontalCount: $("horizontalCount"),
+    verticalCount: $("verticalCount"), horizontalListUrl: $("horizontalListUrl"), verticalListUrl: $("verticalListUrl"),
+    rebuildListButton: $("rebuildListButton"), statusMessage: $("statusMessage"),
+    photoPreviewDialog: $("photoPreviewDialog"), photoPreviewImage: $("photoPreviewImage"),
+    photoPreviewName: $("photoPreviewName"), photoPreviewDate: $("photoPreviewDate"),
+    photoPreviewError: $("photoPreviewError"), closePhotoPreviewButton: $("closePhotoPreviewButton"),
+    photoPreviewStage: document.querySelector(".photo-preview-stage"),
+    previousPhotoButton: $("previousPhotoButton"), nextPhotoButton: $("nextPhotoButton"),
+    pwaUpdateBanner: $("pwaUpdateBanner"), applyPwaUpdateButton: $("applyPwaUpdateButton"),
+    dismissPwaUpdateButton: $("dismissPwaUpdateButton")
+  };
+
+  const state = {
+    accessToken: null,
+    tokenExpiry: 0,
+    account: null,
+    history: { version: HISTORY_VERSION, updatedAt: null, photos: [] },
+    listUrls: { horizontal: "", vertical: "" },
+    configUrl: "",
+    display: null,
+    // UI is driven by one explicit mode to avoid showing workspace content
+    // before Dropbox has finished loading the account profile and library.
+    viewMode: "loading",
+    currentOrientation: "horizontal",
+    libraryOrientation: "horizontal",
+    sourceFile: null,
+    sourceImage: null,
+    threshold: 150,
+    sourceObjectUrl: null,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    baseScale: 1,
+    drawScale: 1,
+    drawingWidth: 0,
+    drawingHeight: 0,
+    processed: false,
+    busy: false,
+    previewItems: [],
+    previewIndex: -1
+  };
+
+  let serviceWorkerRegistration = null;
+  let waitingServiceWorker = null;
+  let reloadAfterPwaUpdate = false;
+
+  function targetFor(orientation = state.currentOrientation) {
+    const fallback = orientation === "vertical"
+      ? { folder: "Vertical", list: "list_vertical.txt" }
+      : { folder: "Horizontal", list: "list_horizontal.txt" };
+    const supplied = CONFIG.TARGETS && CONFIG.TARGETS[orientation];
+    return { ...fallback, ...(supplied || {}) };
+  }
+
+  function currentDisplay() {
+    if (!state.display) return null;
+    const width = Math.max(100, Math.min(3000, Math.round(Number(state.display.width) || 0)));
+    const height = Math.max(100, Math.min(3000, Math.round(Number(state.display.height) || 0)));
+    const palette = String(state.display.palette || "").toUpperCase();
+    if (!width || !height || !PALETTES[palette]) return null;
+    return { ...state.display, width, height, palette, colors: PALETTES[palette] };
+  }
+
+  function cropDimensions(orientation = state.currentOrientation) {
+    const display = currentDisplay();
+    if (!display) return { width: 880, height: 528 };
+    // Portrait photos are cropped upright, then rotated 90° counter-clockwise
+    // into the panel's fixed landscape output dimensions.
+    return orientation === "vertical"
+      ? { width: display.height, height: display.width }
+      : { width: display.width, height: display.height };
+  }
+
+  function normalizeDisplayConfig(config) {
+    if (!config || typeof config !== "object" || !config.display) return null;
+    const display = config.display;
+    const width = Number(display.width);
+    const height = Number(display.height);
+    const palette = String(display.palette || "").toUpperCase();
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 100 || height < 100 || width > 3000 || height > 3000 || !PALETTES[palette]) {
+      throw new Error("config.json містить некоректний профіль дисплея.");
+    }
+    const preset = Object.entries(DEFAULT_PROFILES).find(([, value]) => value.width === width && value.height === height && value.palette === palette);
+    return { profile: display.profile || (preset ? preset[0] : "custom"), width, height, palette };
+  }
+
+  function renderDisplaySettings() {
+    const display = currentDisplay();
+    if (!state.display) {
+      els.displayProfile.value = "";
+      els.customProfileFields.classList.add("hidden");
+      els.profileSummary.textContent = "Профіль ще не налаштовано. Обери BWR, BWRY або власні параметри.";
+      els.photoInput.disabled = true;
+      els.dropZone.classList.add("profile-required");
+      els.targetDimensions.textContent = "Оберіть дисплей";
+      els.targetPaletteNote.textContent = "PNG · Atkinson";
+      renderPalette([]);
+      return;
+    }
+    els.photoInput.disabled = false;
+    els.dropZone.classList.remove("profile-required");
+    const match = Object.entries(DEFAULT_PROFILES).find(([, value]) => value.width === state.display.width && value.height === state.display.height && value.palette === state.display.palette);
+    const profileValue = match ? match[0] : "custom";
+    els.displayProfile.value = profileValue;
+    els.customWidth.value = String(state.display.width);
+    els.customHeight.value = String(state.display.height);
+    els.customPalette.value = state.display.palette;
+    els.customProfileFields.classList.toggle("hidden", profileValue !== "custom");
+    els.profileSummary.textContent = `${display.palette} · ${display.width} × ${display.height} px · ${display.colors.length} кольори. ${state.display.profile === "custom" ? "Власний профіль." : "Профіль збережено у Dropbox."}`;
+    els.targetDimensions.textContent = `${display.width} × ${display.height} px`;
+    els.targetPaletteNote.textContent = `PNG · Atkinson · ${display.palette}`;
+    renderPalette(display.colors);
+  }
+
+  function renderPalette(colors) {
+    els.paletteRow.replaceChildren();
+    for (const color of colors) {
+      const item = document.createElement("span");
+      item.className = "palette-swatch";
+      const swatch = document.createElement("i");
+      swatch.style.backgroundColor = color.hex;
+      const label = document.createElement("span");
+      label.textContent = color.name;
+      item.append(swatch, label);
+      els.paletteRow.append(item);
+    }
+  }
+
+  function setStatus(message, isError = false, persistent = false) {
+    els.statusMessage.textContent = message;
+    els.statusMessage.classList.toggle("error", Boolean(isError));
+    els.statusMessage.classList.remove("hidden");
+    if (!persistent) {
+      window.clearTimeout(setStatus.timeoutId);
+      setStatus.timeoutId = window.setTimeout(() => els.statusMessage.classList.add("hidden"), 6500);
+    }
+  }
+
+  function clearStatus() {
+    window.clearTimeout(setStatus.timeoutId);
+    els.statusMessage.classList.add("hidden");
+  }
+
+  function updateViewUI() {
+    const loggedIn = Boolean(state.accessToken);
+    const isLoading = state.viewMode === "loading";
+    const isSetup = state.viewMode === "setup";
+    const isProfile = state.viewMode === "profile";
+    const isWorkspace = state.viewMode === "workspace";
+    const showProfileSettings = isSetup || isProfile;
+
+    els.appLoadingPanel.classList.toggle("hidden", !isLoading);
+    els.welcomeRow.classList.toggle("hidden", !isWorkspace);
+    els.profileSettingsArea.classList.toggle("hidden", !showProfileSettings);
+    els.workspaceGrid.classList.toggle("hidden", !isWorkspace);
+    els.appFooter.classList.toggle("hidden", !isWorkspace);
+
+    // The profile shortcut is available only after a profile has been saved.
+    // During first-time setup the user must save the profile before entering the workspace.
+    els.profileSettingsButton.classList.toggle("hidden", !loggedIn || !state.display || !(isWorkspace || isProfile));
+    els.profileSettingsButton.setAttribute("aria-expanded", String(isProfile));
+    els.profileSettingsButton.textContent = isProfile ? "Закрити" : "Профіль";
+    els.profileSettingsButton.title = isProfile ? "Повернутися до бібліотеки" : "Відкрити налаштування профілю дисплея";
+    els.profileSetupIntro.classList.toggle("hidden", !isSetup);
+  }
+
+  function setViewMode(mode) {
+    if (!["loading", "setup", "workspace", "profile"].includes(mode)) {
+      throw new Error(`Невідомий режим інтерфейсу: ${mode}`);
+    }
+    state.viewMode = mode;
+    updateViewUI();
+  }
+
+  function setProfileSettingsOpen(open) {
+    if (!state.display) return;
+    if (open) clearStatus();
+    setViewMode(open ? "profile" : "workspace");
+  }
+
+  function showLoadingError(message) {
+    clearStatus();
+    setViewMode("loading");
+    els.appLoadingTitle.textContent = "Не вдалося завантажити дані Dropbox";
+    els.appLoadingDescription.textContent = message || "Перевір підключення та спробуй ще раз.";
+    els.retryBootstrapButton.classList.remove("hidden");
+  }
+
+  function showLogin(message = "") {
+    els.appView.classList.add("hidden");
+    els.loginView.classList.remove("hidden");
+    els.accountBadge.classList.add("hidden");
+    els.logoutButton.classList.add("hidden");
+    setViewMode("loading");
+    if (message) {
+      els.loginMessage.textContent = message;
+      els.loginMessage.classList.remove("hidden");
+    } else {
+      els.loginMessage.classList.add("hidden");
+    }
+  }
+
+  function showApp() {
+    els.loginView.classList.add("hidden");
+    els.appView.classList.remove("hidden");
+    els.accountBadge.classList.toggle("hidden", !state.account);
+    els.logoutButton.classList.toggle("hidden", !state.accessToken);
+    updateViewUI();
+  }
+
+  function randomUrlSafe(byteLength = 64) {
+    const bytes = new Uint8Array(byteLength);
+    crypto.getRandomValues(bytes);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  async function sha256Base64Url(value) {
+    const bytes = new TextEncoder().encode(value);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    let binary = "";
+    for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function isConfigured() {
+    return APP_KEY.length > 10 && !APP_KEY.includes("YOUR_");
+  }
+
+  async function beginOAuth() {
+    if (!isConfigured()) {
+      els.configWarning.classList.remove("hidden");
+      return;
+    }
+    if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      setStatus("OAuth потребує HTTPS. Відкрий сайт через GitHub Pages або localhost.", true);
+      return;
+    }
+    try {
+      const verifier = randomUrlSafe(64);
+      const challenge = await sha256Base64Url(verifier);
+      const oauthState = randomUrlSafe(24);
+      sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+      sessionStorage.setItem(OAUTH_STATE_KEY, oauthState);
+
+      const url = new URL("https://www.dropbox.com/oauth2/authorize");
+      url.searchParams.set("client_id", APP_KEY);
+      url.searchParams.set("response_type", "code");
+      url.searchParams.set("redirect_uri", REDIRECT_URI);
+      url.searchParams.set("token_access_type", "online");
+      url.searchParams.set("code_challenge", challenge);
+      url.searchParams.set("code_challenge_method", "S256");
+      url.searchParams.set("state", oauthState);
+      url.searchParams.set("scope", SCOPES.join(" "));
+      window.location.assign(url.toString());
+    } catch (error) {
+      setStatus(`Не вдалося розпочати авторизацію: ${error.message}`, true);
+    }
+  }
+
+  async function finishOAuthFromRedirect() {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("error_description") || params.get("error");
+    const code = params.get("code");
+    if (error) {
+      window.history.replaceState({}, document.title, REDIRECT_URI);
+      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+      sessionStorage.removeItem(OAUTH_STATE_KEY);
+      showLogin(`Dropbox не надав доступ: ${error}`);
+      return true;
+    }
+    if (!code) return false;
+
+    const receivedState = params.get("state");
+    const expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+    const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
+    window.history.replaceState({}, document.title, REDIRECT_URI);
+    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+    sessionStorage.removeItem(OAUTH_STATE_KEY);
+
+    if (!verifier || !expectedState || receivedState !== expectedState) {
+      showLogin("Не вдалося перевірити OAuth state. Спробуй увійти ще раз.");
+      return true;
+    }
+
+    setViewMode("loading");
+    showApp();
+    els.appLoadingTitle.textContent = "Завершуємо підключення Dropbox…";
+    els.appLoadingDescription.textContent = "Підтверджуємо авторизацію та готуємо робочу область.";
+    els.retryBootstrapButton.classList.add("hidden");
+    try {
+      const body = new URLSearchParams({
+        code,
+        grant_type: "authorization_code",
+        client_id: APP_KEY,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier
+      });
+      const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error_description || payload.error || `HTTP ${response.status}`);
+      storeToken(payload);
+      await bootApplication();
+    } catch (error) {
+      showLogin(`Помилка авторизації Dropbox: ${error.message}`);
+    }
+    return true;
+  }
+
+  function storeToken(payload) {
+    state.accessToken = payload.access_token;
+    state.tokenExpiry = Date.now() + Math.max(60, Number(payload.expires_in) || 14400) * 1000;
+    sessionStorage.setItem(SESSION_TOKEN_KEY, state.accessToken);
+    sessionStorage.setItem(SESSION_EXPIRY_KEY, String(state.tokenExpiry));
+  }
+
+  function restoreToken() {
+    const token = sessionStorage.getItem(SESSION_TOKEN_KEY);
+    const expiry = Number(sessionStorage.getItem(SESSION_EXPIRY_KEY) || 0);
+    if (!token || !expiry || Date.now() > expiry - 30000) return false;
+    state.accessToken = token;
+    state.tokenExpiry = expiry;
+    return true;
+  }
+
+  function clearToken() {
+    state.accessToken = null;
+    state.tokenExpiry = 0;
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    sessionStorage.removeItem(SESSION_EXPIRY_KEY);
+  }
+
+  async function apiRpc(route, argument = null) {
+    const response = await fetch(`${API}/${route}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(argument)
+    });
+    const text = await response.text();
+    let payload = null;
+    try { payload = text ? JSON.parse(text) : null; } catch { payload = text; }
+    if (!response.ok) {
+      const summary = payload && (payload.error_summary || payload.error_description || payload.error && JSON.stringify(payload.error));
+      if (response.status === 401) {
+        clearToken();
+        throw new Error("Сесія Dropbox завершилася. Увійди знову.");
+      }
+      throw new Error(summary || `Dropbox API ${route}: HTTP ${response.status}`);
+    }
+    return payload;
+  }
+
+  // Dropbox-API-Arg is an HTTP header: non-ASCII path characters must be
+  // represented as JSON \uXXXX escapes instead of raw Unicode bytes.
+  function serializeDropboxHeader(value) {
+    return JSON.stringify(value).replace(/[\u007F-\uFFFF]/g, character =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`
+    );
+  }
+
+  async function apiDownload(path) {
+    const response = await fetch(`${CONTENT_API}/files/download`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        "Dropbox-API-Arg": serializeDropboxHeader({ path })
+      }
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      if (response.status === 401) {
+        clearToken();
+        throw new Error("Сесія Dropbox завершилася. Увійди знову.");
+      }
+      let summary = text;
+      try { summary = JSON.parse(text).error_summary || text; } catch { /* keep response text */ }
+      throw new Error(summary || `Не вдалося завантажити ${path}`);
+    }
+    return response.blob();
+  }
+
+  async function apiUpload(path, blob, mode = "overwrite") {
+    const response = await fetch(`${CONTENT_API}/files/upload`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        "Content-Type": "application/octet-stream",
+        "Dropbox-API-Arg": serializeDropboxHeader({
+          path,
+          mode,
+          autorename: false,
+          mute: true,
+          strict_conflict: false
+        })
+      },
+      body: blob
+    });
+    const text = await response.text();
+    let payload = null;
+    try { payload = text ? JSON.parse(text) : null; } catch { payload = text; }
+    if (!response.ok) {
+      const summary = payload && (payload.error_summary || payload.error_description);
+      if (response.status === 401) {
+        clearToken();
+        throw new Error("Сесія Dropbox завершилася. Увійди знову.");
+      }
+      throw new Error(summary || `Не вдалося записати ${path} (HTTP ${response.status})`);
+    }
+    return payload;
+  }
+
+  async function listFolderAll(path) {
+    let result = await apiRpc("files/list_folder", { path, recursive: false, include_deleted: false });
+    const entries = [...(result.entries || [])];
+    while (result.has_more && result.cursor) {
+      result = await apiRpc("files/list_folder/continue", { cursor: result.cursor });
+      entries.push(...(result.entries || []));
+    }
+    return entries;
+  }
+
+  async function ensureFolder(path) {
+    try {
+      await apiRpc("files/create_folder_v2", { path, autorename: false });
+    } catch (error) {
+      if (!String(error.message).includes("path/conflict") && !String(error.message).includes("conflict")) throw error;
+    }
+  }
+
+  async function ensureSharedLink(path) {
+    try {
+      const result = await apiRpc("sharing/create_shared_link_with_settings", {
+        path,
+        settings: { requested_visibility: "public" }
+      });
+      return result.url;
+    } catch (error) {
+      if (!String(error.message).includes("shared_link_already_exists") && !String(error.message).includes("already_exists")) throw error;
+      const result = await apiRpc("sharing/list_shared_links", { path, direct_only: true });
+      const link = (result.links || []).find(item => item.url);
+      if (!link) throw error;
+      return link.url;
+    }
+  }
+
+  function directDownloadUrl(url) {
+    const parsed = new URL(url);
+    parsed.searchParams.set("dl", "1");
+    parsed.searchParams.delete("raw");
+    return parsed.toString();
+  }
+
+  function rawImageUrl(url) {
+    const parsed = new URL(url);
+    parsed.searchParams.set("raw", "1");
+    parsed.searchParams.delete("dl");
+    return parsed.toString();
+  }
+
+  async function getAccount() {
+    return apiRpc("users/get_current_account", null);
+  }
+
+  async function loadHistory() {
+    try {
+      const blob = await apiDownload(HISTORY_PATH);
+      const parsed = JSON.parse(await blob.text());
+      if (!parsed || !Array.isArray(parsed.photos)) throw new Error("Некоректний history.json");
+      return { version: HISTORY_VERSION, updatedAt: parsed.updatedAt || null, photos: parsed.photos };
+    } catch (error) {
+      const message = String(error.message || error);
+      if (message.includes("path/not_found") || message.includes("not_found")) {
+        return { version: HISTORY_VERSION, updatedAt: null, photos: [] };
+      }
+      throw error;
+    }
+  }
+
+  async function loadDeviceConfig() {
+    try {
+      const blob = await apiDownload(CONFIG_PATH);
+      const parsed = JSON.parse(await blob.text());
+      state.display = normalizeDisplayConfig(parsed);
+      if (typeof parsed.horizontal !== "string" || typeof parsed.vertical !== "string") {
+        throw new Error("У config.json відсутні посилання horizontal або vertical.");
+      }
+      state.configUrl = await ensureSharedLink(CONFIG_PATH);
+      return parsed;
+    } catch (error) {
+      const message = String(error.message || error);
+      if (message.includes("path/not_found") || message.includes("not_found")) {
+        state.display = null;
+        state.configUrl = "";
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  function isImageEntry(entry) {
+    if (!entry || entry[".tag"] !== "file") return false;
+    return /\.(png|jpe?g|webp|bmp)$/i.test(entry.name || "");
+  }
+
+  function normalizePath(entry) {
+    return entry.path_display || entry.path_lower || `/${entry.name}`;
+  }
+
+  async function persistWorkspace() {
+    const photos = [...state.history.photos].sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
+    for (const photo of photos) {
+      if (!photo.sharedUrl) photo.sharedUrl = await ensureSharedLink(photo.path);
+    }
+    state.history = {
+      version: HISTORY_VERSION,
+      updatedAt: new Date().toISOString(),
+      photos
+    };
+
+    const historyBlob = new Blob([JSON.stringify(state.history, null, 2)], { type: "application/json" });
+    await apiUpload(HISTORY_PATH, historyBlob, "overwrite");
+
+    for (const orientation of ["horizontal", "vertical"]) {
+      const target = targetFor(orientation);
+      const lines = photos
+        .filter(photo => photo.orientation === orientation && photo.sharedUrl)
+        .map(photo => directDownloadUrl(photo.sharedUrl));
+      const listText = lines.length ? `${lines.join("\n")}\n` : "";
+      await apiUpload(`/${target.list}`, new Blob([listText], { type: "text/plain;charset=utf-8" }), "overwrite");
+      state.listUrls[orientation] = await ensureSharedLink(`/${target.list}`);
+    }
+
+    // A single per-account config.json is the only URL the matching ESPHome
+    // firmware needs. Its contents are overwritten in place as lists/profiles change.
+    if (currentDisplay()) {
+      const display = currentDisplay();
+      const deviceConfig = {
+        version: 1,
+        display: { profile: state.display.profile || "custom", width: display.width, height: display.height, palette: display.palette },
+        horizontal: directDownloadUrl(state.listUrls.horizontal),
+        vertical: directDownloadUrl(state.listUrls.vertical)
+      };
+      await apiUpload(CONFIG_PATH, new Blob([JSON.stringify(deviceConfig, null, 2)], { type: "application/json" }), "overwrite");
+      state.configUrl = await ensureSharedLink(CONFIG_PATH);
+    } else {
+      state.configUrl = "";
+    }
+    renderAll();
+  }
+
+  async function syncLibrary() {
+    if (state.busy) return;
+    state.busy = true;
+    els.libraryLoading.classList.remove("hidden");
+    els.photoGrid.classList.add("hidden");
+    els.libraryEmpty.classList.add("hidden");
+    try {
+      await ensureFolder(`/${targetFor("horizontal").folder}`);
+      await ensureFolder(`/${targetFor("vertical").folder}`);
+      await loadDeviceConfig();
+      state.history = await loadHistory();
+
+      const remoteEntries = [];
+      for (const orientation of ["horizontal", "vertical"]) {
+        const target = targetFor(orientation);
+        const entries = await listFolderAll(`/${target.folder}`);
+        for (const entry of entries.filter(isImageEntry)) remoteEntries.push({ entry, orientation });
+      }
+
+      const remotePaths = new Set(remoteEntries.map(({ entry }) => normalizePath(entry).toLowerCase()));
+      state.history.photos = state.history.photos.filter(photo => remotePaths.has(String(photo.path || "").toLowerCase()));
+
+      const knownPaths = new Set(state.history.photos.map(photo => String(photo.path || "").toLowerCase()));
+      for (const { entry, orientation } of remoteEntries) {
+        const path = normalizePath(entry);
+        if (!knownPaths.has(path.toLowerCase())) {
+          const sharedUrl = await ensureSharedLink(path);
+          state.history.photos.push({
+            id: entry.id || path,
+            name: entry.name,
+            sourceName: entry.name,
+            path,
+            orientation,
+            sharedUrl,
+            addedAt: entry.server_modified || new Date().toISOString()
+          });
+        }
+      }
+
+      await persistWorkspace();
+      els.libraryLoading.classList.add("hidden");
+      clearStatus();
+      return true;
+    } catch (error) {
+      els.libraryLoading.classList.add("hidden");
+      if (!state.accessToken) {
+        showLogin(error.message);
+      } else {
+        els.libraryEmpty.classList.remove("hidden");
+        els.libraryEmpty.querySelector("strong").textContent = "Не вдалося завантажити бібліотеку";
+        els.libraryEmpty.querySelector("small").textContent = error.message;
+        setStatus(`Помилка синхронізації: ${error.message}`, true, true);
+      }
+      return false;
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function bootApplication() {
+    // Keep the authenticated shell in a dedicated loading state until both
+    // config.json and the Dropbox library have been synchronized successfully.
+    setViewMode("loading");
+    els.appLoadingTitle.textContent = "Підключаємо Dropbox…";
+    els.appLoadingDescription.textContent = "Перевіряємо акаунт, профіль дисплея та бібліотеку.";
+    els.retryBootstrapButton.classList.add("hidden");
+    showApp();
+    clearStatus();
+
+    try {
+      const account = await getAccount();
+      state.account = account;
+      const display = account.email || account.name && account.name.display_name || "Dropbox акаунт";
+      els.accountEmail.textContent = display;
+      els.accountEmail.title = display;
+      els.accountBadge.classList.remove("hidden");
+
+      els.appLoadingTitle.textContent = "Синхронізуємо бібліотеку…";
+      const synchronized = await syncLibrary();
+      if (!synchronized) {
+        // syncLibrary() already switches to the login screen when Dropbox
+        // invalidates the token; do not overwrite that with the loading view.
+        if (!state.accessToken) return;
+        showLoadingError("Не вдалося завершити синхронізацію. Перевір інтернет-з'єднання та повтори спробу.");
+        return;
+      }
+
+      renderDisplaySettings();
+      // No config.json/profile means first-time setup. Otherwise go straight
+      // to the workspace. No workspace DOM is exposed while boot is pending.
+      setViewMode(state.display ? "workspace" : "setup");
+      renderAll();
+      if (state.display) {
+        setStatus("Dropbox підключено. Бібліотека синхронізована.");
+      } else {
+        // Keep first-time setup focused on display configuration only.
+        clearStatus();
+      }
+    } catch (error) {
+      const message = String(error.message || error);
+      if (message.includes("401") || !state.accessToken) {
+        clearToken();
+        showLogin(message);
+      } else {
+        showLoadingError(message);
+      }
+    }
+  }
+
+  async function logout() {
+    try {
+      if (state.accessToken) {
+        await fetch(`${API}/auth/token/revoke`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${state.accessToken}`, "Content-Type": "application/json" },
+          body: "null"
+        });
+      }
+    } catch { /* Local sign-out still proceeds if revocation is unavailable. */ }
+    clearToken();
+    state.account = null;
+    state.history = { version: HISTORY_VERSION, updatedAt: null, photos: [] };
+    state.listUrls = { horizontal: "", vertical: "" };
+    state.configUrl = "";
+    state.display = null;
+    state.viewMode = "loading";
+    renderDisplaySettings();
+    renderAll();
+    updateViewUI();
+    showLogin("Ти вийшов із Dropbox.");
+  }
+
+  function renderAll() {
+    renderLibrary();
+    renderConfigUrl();
+    renderDisplaySettings();
+    updateViewUI();
+  }
+
+  function renderConfigUrl() {
+    els.configJsonUrl.textContent = state.configUrl ? directDownloadUrl(state.configUrl) : (currentDisplay() ? "Створюється…" : "Спочатку збережи профіль дисплея");
+    els.copyConfigUrl.disabled = !state.configUrl;
+  }
+
+  function getLibraryPhotos(orientation = state.libraryOrientation) {
+    return (state.history.photos || [])
+      .filter(photo => photo.orientation === orientation)
+      .sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
+  }
+
+  function fitPhotoPreviewImage(photo) {
+    const image = els.photoPreviewImage;
+    const stage = els.photoPreviewStage;
+    if (!photo || photo.orientation !== "vertical") {
+      image.style.maxWidth = "";
+      image.style.maxHeight = "";
+      return;
+    }
+
+    // Vertical photos are stored landscape after the required 90° left turn
+    // for the e-paper panel. Rotate them right only for on-screen viewing.
+    const stageStyle = window.getComputedStyle(stage);
+    const availableWidth = stage.clientWidth
+      - parseFloat(stageStyle.paddingLeft || 0)
+      - parseFloat(stageStyle.paddingRight || 0);
+    const availableHeight = stage.clientHeight
+      - parseFloat(stageStyle.paddingTop || 0)
+      - parseFloat(stageStyle.paddingBottom || 0);
+
+    // The image's unrotated width must fit the stage height and its unrotated
+    // height must fit the stage width; after rotation these dimensions swap.
+    image.style.maxWidth = `${Math.max(100, availableHeight)}px`;
+    image.style.maxHeight = `${Math.max(100, availableWidth)}px`;
+  }
+
+  function renderPhotoPreview() {
+    const photo = state.previewItems[state.previewIndex];
+    if (!photo || !photo.sharedUrl) return;
+
+    const isVertical = photo.orientation === "vertical";
+    els.photoPreviewName.textContent = photo.name || "Фотографія";
+    els.photoPreviewDate.textContent = formatDate(photo.addedAt);
+    els.photoPreviewError.classList.add("hidden");
+    els.photoPreviewImage.classList.remove("hidden");
+    els.photoPreviewImage.classList.toggle("is-rotated", isVertical);
+    els.photoPreviewImage.style.maxWidth = "";
+    els.photoPreviewImage.style.maxHeight = "";
+    els.photoPreviewImage.alt = photo.name || "Перегляд фотографії";
+    els.photoPreviewImage.onerror = () => {
+      els.photoPreviewImage.classList.add("hidden");
+      els.photoPreviewError.classList.remove("hidden");
+    };
+    els.photoPreviewImage.onload = () => fitPhotoPreviewImage(photo);
+    els.photoPreviewImage.src = rawImageUrl(photo.sharedUrl);
+
+    els.previousPhotoButton.disabled = state.previewIndex <= 0;
+    els.nextPhotoButton.disabled = state.previewIndex >= state.previewItems.length - 1;
+    els.previousPhotoButton.setAttribute("aria-label", "Попереднє фото");
+    els.nextPhotoButton.setAttribute("aria-label", "Наступне фото");
+  }
+
+  function navigatePhotoPreview(direction) {
+    if (!els.photoPreviewDialog.open) return;
+    const nextIndex = state.previewIndex + direction;
+    if (nextIndex < 0 || nextIndex >= state.previewItems.length) return;
+    state.previewIndex = nextIndex;
+    renderPhotoPreview();
+  }
+
+  function openPhotoPreview(photo) {
+    if (!photo || !photo.sharedUrl) {
+      setStatus("Для цієї фотографії немає посилання для перегляду.", true);
+      return;
+    }
+
+    state.previewItems = getLibraryPhotos(photo.orientation);
+    state.previewIndex = state.previewItems.findIndex(item => item.path === photo.path || item.id === photo.id);
+    if (state.previewIndex < 0) {
+      state.previewItems = [photo];
+      state.previewIndex = 0;
+    }
+
+    if (typeof els.photoPreviewDialog.showModal === "function") {
+      if (!els.photoPreviewDialog.open) els.photoPreviewDialog.showModal();
+      renderPhotoPreview();
+    } else {
+      // Fallback for older browsers without the native dialog API.
+      window.open(rawImageUrl(photo.sharedUrl), "_blank", "noopener,noreferrer");
+    }
+  }
+
+  function renderLibrary() {
+    const photos = state.history.photos || [];
+    const horizontal = photos.filter(photo => photo.orientation === "horizontal");
+    const vertical = photos.filter(photo => photo.orientation === "vertical");
+    els.horizontalCount.textContent = String(horizontal.length);
+    els.verticalCount.textContent = String(vertical.length);
+    const current = getLibraryPhotos(state.libraryOrientation);
+
+    els.photoGrid.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const photo of current) {
+      const card = document.createElement("article");
+      card.className = "photo-card";
+      const previewButton = document.createElement("button");
+      previewButton.className = `photo-preview-button${photo.orientation === "vertical" ? " is-vertical" : ""}`;
+      previewButton.type = "button";
+      previewButton.disabled = !photo.sharedUrl;
+      previewButton.setAttribute("aria-label", `Переглянути фото: ${photo.name || "photo.png"}`);
+      previewButton.title = "Переглянути фото";
+      const img = document.createElement("img");
+      img.className = `photo-thumb${photo.orientation === "vertical" ? " is-rotated" : ""}`;
+      img.alt = photo.name || "E-Paper photo";
+      img.loading = "lazy";
+      img.src = photo.sharedUrl ? rawImageUrl(photo.sharedUrl) : "";
+      previewButton.append(img);
+      previewButton.addEventListener("click", () => openPhotoPreview(photo));
+      const info = document.createElement("div");
+      info.className = "photo-info";
+      const name = document.createElement("span");
+      name.className = "photo-name";
+      name.textContent = photo.name || "photo.png";
+      name.title = photo.name || "photo.png";
+      const date = document.createElement("span");
+      date.className = "photo-date";
+      date.textContent = formatDate(photo.addedAt);
+      const actions = document.createElement("div");
+      actions.className = "photo-actions";
+      const copy = document.createElement("button");
+      copy.className = "photo-action";
+      copy.type = "button";
+      copy.textContent = "Копіювати URL";
+      copy.addEventListener("click", () => copyText(directDownloadUrl(photo.sharedUrl), "Посилання на фото скопійовано."));
+      const remove = document.createElement("button");
+      remove.className = "photo-action danger";
+      remove.type = "button";
+      remove.textContent = "Видалити";
+      remove.addEventListener("click", () => deletePhoto(photo.path));
+      actions.append(copy, remove);
+      info.append(name, date, actions);
+      card.append(previewButton, info);
+      fragment.append(card);
+    }
+    els.photoGrid.append(fragment);
+
+    const hasPhotos = current.length > 0;
+    els.photoGrid.classList.toggle("hidden", !hasPhotos);
+    els.libraryEmpty.classList.toggle("hidden", hasPhotos || !state.accessToken);
+    if (!hasPhotos) {
+      els.libraryEmpty.querySelector("strong").textContent = "Тут поки немає фотографій";
+      els.libraryEmpty.querySelector("small").textContent = "Додай перше фото — воно з’явиться тут після обробки.";
+    }
+    document.querySelectorAll(".library-tab").forEach(button => {
+      const active = button.dataset.library === state.libraryOrientation;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  }
+
+  function formatDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("uk-UA", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  }
+
+  async function copyText(text, successMessage) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(successMessage);
+    } catch {
+      const temporary = document.createElement("textarea");
+      temporary.value = text;
+      document.body.append(temporary);
+      temporary.select();
+      document.execCommand("copy");
+      temporary.remove();
+      setStatus(successMessage);
+    }
+  }
+
+  async function deletePhoto(path) {
+    const photo = state.history.photos.find(item => item.path === path);
+    if (!photo || !window.confirm(`Видалити «${photo.name}» із Dropbox та зі списку фоторамки?`)) return;
+    try {
+      setStatus("Видаляємо фотографію та оновлюємо списки…", false, true);
+      await apiRpc("files/delete_v2", { path });
+      state.history.photos = state.history.photos.filter(item => item.path !== path);
+      await persistWorkspace();
+      setStatus("Фотографію видалено. Списки ESPHome оновлено.");
+    } catch (error) {
+      setStatus(`Не вдалося видалити фото: ${error.message}`, true, true);
+    }
+  }
+
+  function setOrientation(orientation) {
+    state.currentOrientation = orientation;
+    document.querySelectorAll(".orientation-button").forEach(button => button.classList.toggle("active", button.dataset.orientation === orientation));
+    const display = currentDisplay();
+    els.targetDimensions.textContent = display ? `${display.width} × ${display.height} px` : "Оберіть дисплей";
+    els.targetPaletteNote.textContent = display ? `PNG · Atkinson · ${display.palette}` : "PNG · Atkinson";
+    if (state.sourceImage) {
+      resetCropGeometry();
+      els.editorTitle.textContent = `Кадрування · ${orientation === "vertical" ? "вертикальне" : "горизонтальне"}`;
+    }
+  }
+
+  function setLibraryOrientation(orientation) {
+    state.libraryOrientation = orientation;
+    renderLibrary();
+  }
+
+  function resetCropGeometry() {
+    if (!state.sourceImage) return;
+    const size = cropDimensions();
+    const canvas = els.cropCanvas;
+    canvas.width = size.width;
+    canvas.height = size.height;
+    state.baseScale = Math.max(canvas.width / state.sourceImage.naturalWidth, canvas.height / state.sourceImage.naturalHeight);
+    state.drawScale = state.baseScale * state.zoom;
+    state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
+    state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+    state.offsetX = (canvas.width - state.drawingWidth) / 2;
+    state.offsetY = (canvas.height - state.drawingHeight) / 2;
+    clampCropOffset();
+    renderCrop();
+  }
+
+  function clampCropOffset() {
+    const canvas = els.cropCanvas;
+    state.offsetX = Math.min(0, Math.max(canvas.width - state.drawingWidth, state.offsetX));
+    state.offsetY = Math.min(0, Math.max(canvas.height - state.drawingHeight, state.offsetY));
+  }
+
+  function renderCrop() {
+    if (!state.sourceImage) return;
+    const canvas = els.cropCanvas;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(state.sourceImage, state.offsetX, state.offsetY, state.drawingWidth, state.drawingHeight);
+  }
+
+  async function loadPhoto(file) {
+    if (!file) return;
+    if (!currentDisplay()) {
+      setStatus("Спочатку обери та збережи профіль дисплея.", true);
+      els.photoInput.value = "";
+      return;
+    }
+    if (!/^image\/(jpeg|png|webp|bmp)$/i.test(file.type)) {
+      setStatus("Формат файлу не підтримується. Використай JPG, PNG або WebP.", true);
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      setStatus("Файл завеликий. Максимальний розмір для прототипу — 30 МБ.", true);
+      return;
+    }
+    clearStatus();
+    cleanupSourceImage();
+    state.sourceFile = file;
+    state.zoom = 1;
+    state.processed = false;
+    state.sourceObjectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      state.sourceImage = image;
+      els.dropZone.classList.add("hidden");
+      els.editor.classList.remove("hidden");
+      els.processedPanel.classList.add("hidden");
+      els.zoomSlider.value = "1";
+      els.zoomValue.textContent = "100%";
+      setOrientation(state.currentOrientation);
+      setStatus(`Завантажено: ${file.name}`);
+    };
+    image.onerror = () => {
+      cleanupSourceImage();
+      setStatus("Не вдалося відкрити це зображення.", true);
+    };
+    image.src = state.sourceObjectUrl;
+  }
+
+  function cleanupSourceImage() {
+    if (state.sourceObjectUrl) URL.revokeObjectURL(state.sourceObjectUrl);
+    state.sourceObjectUrl = null;
+    state.sourceImage = null;
+    state.sourceFile = null;
+    state.processed = false;
+  }
+
+  function applyAtkinson(imageData, threshold = 150, paletteName = "BWR") {
+    const { width, height, data } = imageData;
+    const buffer = new Float32Array(data.length);
+    for (let i = 0; i < data.length; i += 4) {
+      buffer[i] = data[i];
+      buffer[i + 1] = data[i + 1];
+      buffer[i + 2] = data[i + 2];
+      buffer[i + 3] = 255;
+    }
+    const out = new Uint8ClampedArray(data.length);
+    const palette = (PALETTES[paletteName] || PALETTES.BWR).map(color => {
+      const hex = color.hex.replace("#", "");
+      return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    });
+    const neighbors = [
+      [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]
+    ];
+    // Lower slider values discourage white (darker output); higher values favor white (lighter output).
+    const whitePenalty = 3 * 510 * (127.5 - threshold);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const index = (y * width + x) * 4;
+        const oldR = Math.max(0, Math.min(255, buffer[index]));
+        const oldG = Math.max(0, Math.min(255, buffer[index + 1]));
+        const oldB = Math.max(0, Math.min(255, buffer[index + 2]));
+        let best = palette[0];
+        let bestDistance = Number.POSITIVE_INFINITY;
+        for (const color of palette) {
+          const dr = oldR - color[0];
+          const dg = oldG - color[1];
+          const db = oldB - color[2];
+          const distance = dr * dr + dg * dg + db * db + (color[0] === 255 && color[1] === 255 && color[2] === 255 ? whitePenalty : 0);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = color;
+          }
+        }
+        out[index] = best[0];
+        out[index + 1] = best[1];
+        out[index + 2] = best[2];
+        out[index + 3] = 255;
+
+        const errorR = (oldR - best[0]) / 8;
+        const errorG = (oldG - best[1]) / 8;
+        const errorB = (oldB - best[2]) / 8;
+        for (const [dx, dy] of neighbors) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+          const neighborIndex = (ny * width + nx) * 4;
+          buffer[neighborIndex] += errorR;
+          buffer[neighborIndex + 1] += errorG;
+          buffer[neighborIndex + 2] += errorB;
+        }
+      }
+    }
+    return new ImageData(out, width, height);
+  }
+
+  function rotateCanvasLeft(sourceCanvas) {
+    const rotated = document.createElement("canvas");
+    rotated.width = sourceCanvas.height;
+    rotated.height = sourceCanvas.width;
+    const context = rotated.getContext("2d", { alpha: false });
+    context.translate(0, rotated.height);
+    context.rotate(-Math.PI / 2);
+    context.drawImage(sourceCanvas, 0, 0);
+    return rotated;
+  }
+
+  async function processPhoto() {
+    if (!state.sourceImage) return;
+    const display = currentDisplay();
+    if (!display) {
+      setStatus("Спочатку обери та збережи профіль дисплея.", true);
+      return;
+    }
+    try {
+      els.processButton.disabled = true;
+      els.processButton.textContent = "Обробка…";
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      renderCrop();
+      let sourceCanvas = els.cropCanvas;
+      if (state.currentOrientation === "vertical") {
+        sourceCanvas = rotateCanvasLeft(els.cropCanvas);
+      }
+      // The physical panel and every stored PNG always use landscape panel dimensions.
+      if (sourceCanvas.width !== display.width || sourceCanvas.height !== display.height) {
+        throw new Error(`Невірний розмір результату: ${sourceCanvas.width} × ${sourceCanvas.height}; очікується ${display.width} × ${display.height}.`);
+      }
+      const sourcePixels = sourceCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
+      const result = applyAtkinson(sourcePixels, state.threshold, display.palette);
+      els.resultCanvas.width = result.width;
+      els.resultCanvas.height = result.height;
+      els.resultCanvas.getContext("2d").putImageData(result, 0, 0);
+      state.processed = true;
+      els.editor.classList.add("hidden");
+      els.processedPanel.classList.remove("hidden");
+      setStatus(`Фото підготовлено: ${result.width} × ${result.height}, палітра ${display.palette}.`);
+    } catch (error) {
+      setStatus(`Помилка обробки зображення: ${error.message}`, true);
+    } finally {
+      els.processButton.disabled = false;
+      els.processButton.innerHTML = 'Обробити фото <span>→</span>';
+    }
+  }
+
+  function sanitizeFileName(name) {
+    const withoutExtension = String(name || "photo").replace(/\.[^.]+$/, "");
+    // Keep the original Unicode name (including Ukrainian characters), while removing path separators/control chars.
+    const safe = withoutExtension.normalize("NFC")
+      .replace(/[\u0000-\u001F\u007F\/\\<>:\"|?*]/g, "-")
+      .replace(/\s+/g, "_")
+      .replace(/-+/g, "-")
+      .replace(/^[.\s-]+|[.\s-]+$/g, "")
+      .slice(0, 72);
+    return safe || "photo";
+  }
+
+  function canvasToBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Браузер не зміг створити PNG.")), "image/png");
+    });
+  }
+
+  async function saveProcessedPhoto() {
+    if (!state.processed || !state.sourceFile || state.busy) return;
+    state.busy = true;
+    els.saveButton.disabled = true;
+    els.saveButton.textContent = "Завантаження у Dropbox…";
+    try {
+      const target = targetFor(state.currentOrientation);
+      const blob = await canvasToBlob(els.resultCanvas);
+      const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 17);
+      const filename = `${sanitizeFileName(state.sourceFile.name)}_${timestamp}.png`;
+      const path = `/${target.folder}/${filename}`;
+      setStatus(`Завантажуємо ${filename} у Dropbox…`, false, true);
+      await apiUpload(path, blob, "add");
+      const sharedUrl = await ensureSharedLink(path);
+      state.history.photos.push({
+        id: path,
+        name: filename,
+        sourceName: state.sourceFile.name,
+        path,
+        orientation: state.currentOrientation,
+        sharedUrl,
+        addedAt: new Date().toISOString()
+      });
+      await persistWorkspace();
+      setLibraryOrientation(state.currentOrientation);
+      cleanupSourceImage();
+      els.editor.classList.add("hidden");
+      els.processedPanel.classList.add("hidden");
+      els.dropZone.classList.remove("hidden");
+      els.photoInput.value = "";
+      setStatus(`Фото збережено. ${target.list} оновлено — посилання готове для ESPHome.`);
+    } catch (error) {
+      setStatus(`Не вдалося зберегти фото: ${error.message}`, true, true);
+    } finally {
+      state.busy = false;
+      els.saveButton.disabled = false;
+      els.saveButton.innerHTML = 'Зберегти у Dropbox <span>↗</span>';
+    }
+  }
+
+  function resetPhotoFlow() {
+    cleanupSourceImage();
+    els.photoInput.value = "";
+    els.editor.classList.add("hidden");
+    els.processedPanel.classList.add("hidden");
+    els.dropZone.classList.remove("hidden");
+  }
+
+  async function saveDisplayProfile() {
+    if (state.busy) return;
+    const selected = els.displayProfile.value;
+    let nextDisplay;
+    if (selected && DEFAULT_PROFILES[selected]) {
+      nextDisplay = { profile: selected, ...DEFAULT_PROFILES[selected] };
+    } else if (selected === "custom") {
+      const width = Number(els.customWidth.value);
+      const height = Number(els.customHeight.value);
+      const palette = String(els.customPalette.value || "BWR").toUpperCase();
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 100 || height < 100 || width > 3000 || height > 3000 || !PALETTES[palette]) {
+        setStatus("Перевір ширину, висоту та палітру власного профілю.", true);
+        return;
+      }
+      nextDisplay = { profile: "custom", width, height, palette };
+    } else {
+      setStatus("Обери модель дисплея перед збереженням.", true);
+      return;
+    }
+
+    const previous = state.display;
+    state.display = nextDisplay;
+    try {
+      state.busy = true;
+      els.saveDisplayProfile.disabled = true;
+      els.saveDisplayProfile.textContent = "Збереження…";
+      if (state.sourceImage) resetCropGeometry();
+      await persistWorkspace();
+      setViewMode("workspace");
+      setStatus(`Профіль ${nextDisplay.palette} ${nextDisplay.width} × ${nextDisplay.height} збережено. config.json оновлено.`);
+    } catch (error) {
+      state.display = previous;
+      renderDisplaySettings();
+      setStatus(`Не вдалося зберегти профіль: ${error.message}`, true, true);
+    } finally {
+      state.busy = false;
+      els.saveDisplayProfile.disabled = false;
+      els.saveDisplayProfile.textContent = "Зберегти профіль";
+      renderAll();
+    }
+  }
+
+  function bindEvents() {
+    els.loginButton.addEventListener("click", beginOAuth);
+    els.logoutButton.addEventListener("click", logout);
+    els.profileSettingsButton.addEventListener("click", () => setProfileSettingsOpen(state.viewMode !== "profile"));
+    els.retryBootstrapButton.addEventListener("click", bootApplication);
+    els.closePhotoPreviewButton.addEventListener("click", () => els.photoPreviewDialog.close());
+    els.previousPhotoButton.addEventListener("click", () => navigatePhotoPreview(-1));
+    els.nextPhotoButton.addEventListener("click", () => navigatePhotoPreview(1));
+
+    let previewGestureStart = null;
+    els.photoPreviewStage.addEventListener("pointerdown", event => {
+      if (event.target.closest(".photo-preview-nav") || (event.pointerType === "mouse" && event.button !== 0)) return;
+      previewGestureStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+      try { els.photoPreviewStage.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional. */ }
+    });
+    els.photoPreviewStage.addEventListener("pointerup", event => {
+      if (!previewGestureStart || previewGestureStart.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - previewGestureStart.x;
+      const deltaY = event.clientY - previewGestureStart.y;
+      previewGestureStart = null;
+      if (Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+        navigatePhotoPreview(deltaX < 0 ? 1 : -1);
+      }
+    });
+    els.photoPreviewStage.addEventListener("pointercancel", () => { previewGestureStart = null; });
+    window.addEventListener("resize", () => {
+      if (!els.photoPreviewDialog.open || !els.photoPreviewImage.complete) return;
+      const photo = state.previewItems[state.previewIndex];
+      if (photo) fitPhotoPreviewImage(photo);
+    });
+    document.addEventListener("keydown", event => {
+      if (!els.photoPreviewDialog.open) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        navigatePhotoPreview(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        navigatePhotoPreview(1);
+      }
+    });
+
+    els.photoPreviewDialog.addEventListener("click", event => {
+      // A click on the dialog backdrop (outside the preview card) closes it.
+      if (event.target === els.photoPreviewDialog) els.photoPreviewDialog.close();
+    });
+    els.photoPreviewDialog.addEventListener("close", () => {
+      els.photoPreviewImage.removeAttribute("src");
+      els.photoPreviewImage.onerror = null;
+      els.photoPreviewImage.onload = null;
+      els.photoPreviewImage.classList.remove("is-rotated");
+      els.photoPreviewImage.style.maxWidth = "";
+      els.photoPreviewImage.style.maxHeight = "";
+      state.previewItems = [];
+      state.previewIndex = -1;
+    });
+    els.photoInput.addEventListener("change", event => loadPhoto(event.target.files && event.target.files[0]));
+    document.querySelectorAll(".orientation-button").forEach(button => button.addEventListener("click", () => setOrientation(button.dataset.orientation)));
+    document.querySelectorAll(".library-tab").forEach(button => button.addEventListener("click", () => setLibraryOrientation(button.dataset.library)));
+
+    els.displayProfile.addEventListener("change", () => {
+      els.customProfileFields.classList.toggle("hidden", els.displayProfile.value !== "custom");
+      if (els.displayProfile.value && DEFAULT_PROFILES[els.displayProfile.value]) {
+        const preset = DEFAULT_PROFILES[els.displayProfile.value];
+        els.profileSummary.textContent = `${preset.palette} · ${preset.width} × ${preset.height} px · ${PALETTES[preset.palette].length} кольори. Натисни «Зберегти профіль».`;
+      } else if (els.displayProfile.value === "custom") {
+        els.profileSummary.textContent = "Вкажи роздільність панелі та одну з доступних палітр.";
+      }
+    });
+    els.saveDisplayProfile.addEventListener("click", saveDisplayProfile);
+
+    els.zoomSlider.addEventListener("input", () => {
+      setZoomAt(Number(els.zoomSlider.value), els.cropCanvas.width / 2, els.cropCanvas.height / 2);
+    });
+    els.thresholdSlider.addEventListener("input", () => {
+      state.threshold = Number(els.thresholdSlider.value);
+      els.thresholdValue.textContent = String(state.threshold);
+    });
+    els.processButton.addEventListener("click", processPhoto);
+    els.saveButton.addEventListener("click", saveProcessedPhoto);
+    els.cancelPhotoButton.addEventListener("click", resetPhotoFlow);
+    els.startOverButton.addEventListener("click", resetPhotoFlow);
+    els.editAgainButton.addEventListener("click", () => {
+      if (!state.sourceImage) return;
+      els.processedPanel.classList.add("hidden");
+      els.editor.classList.remove("hidden");
+    });
+    els.refreshButton.addEventListener("click", syncLibrary);
+    els.rebuildListButton.addEventListener("click", async () => {
+      try {
+        await persistWorkspace();
+        setStatus("Списки та config.json перезаписано.");
+      } catch (error) {
+        setStatus(`Не вдалося оновити списки: ${error.message}`, true, true);
+      }
+    });
+    els.copyConfigUrl.addEventListener("click", () => {
+      if (state.configUrl) copyText(directDownloadUrl(state.configUrl), "URL config.json скопійовано.");
+      else setStatus("Спочатку збережи профіль дисплея.", true);
+    });
+
+    ["dragenter", "dragover"].forEach(type => els.dropZone.addEventListener(type, event => {
+      event.preventDefault();
+      els.dropZone.classList.add("dragover");
+    }));
+    ["dragleave", "drop"].forEach(type => els.dropZone.addEventListener(type, event => {
+      event.preventDefault();
+      els.dropZone.classList.remove("dragover");
+    }));
+    els.dropZone.addEventListener("drop", event => {
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) loadPhoto(file);
+    });
+
+    // Pointer Events provide mouse drag, one-finger pan and two-finger pinch-to-zoom.
+    const activePointers = new Map();
+    let gesture = null;
+    const pointFor = event => {
+      const rect = els.cropCanvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * (els.cropCanvas.width / rect.width),
+        y: (event.clientY - rect.top) * (els.cropCanvas.height / rect.height)
+      };
+    };
+    const pointerPair = () => [...activePointers.values()].slice(0, 2);
+    const beginGesture = () => {
+      if (activePointers.size >= 2) {
+        const [a, b] = pointerPair();
+        const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        gesture = {
+          type: "pinch",
+          startDistance: Math.max(1, Math.hypot(dx, dy)),
+          startZoom: state.zoom,
+          anchorImageX: (center.x - state.offsetX) / state.drawScale,
+          anchorImageY: (center.y - state.offsetY) / state.drawScale
+        };
+      } else if (activePointers.size === 1) {
+        const [pointer] = pointerPair();
+        gesture = { type: "drag", pointerId: pointer.id, lastX: pointer.x, lastY: pointer.y };
+      } else {
+        gesture = null;
+      }
+    };
+    const updatePinch = () => {
+      const [a, b] = pointerPair();
+      const centerX = (a.x + b.x) / 2;
+      const centerY = (a.y + b.y) / 2;
+      const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+      const nextZoom = Math.max(1, Math.min(3, gesture.startZoom * distance / gesture.startDistance));
+      state.zoom = nextZoom;
+      state.drawScale = state.baseScale * state.zoom;
+      state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
+      state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+      state.offsetX = centerX - gesture.anchorImageX * state.drawScale;
+      state.offsetY = centerY - gesture.anchorImageY * state.drawScale;
+      clampCropOffset();
+      syncZoomControl();
+      renderCrop();
+    };
+
+    els.cropCanvas.addEventListener("pointerdown", event => {
+      if (!state.sourceImage) return;
+      event.preventDefault();
+      const point = pointFor(event);
+      activePointers.set(event.pointerId, { id: event.pointerId, ...point });
+      els.cropCanvas.setPointerCapture(event.pointerId);
+      beginGesture();
+    });
+    els.cropCanvas.addEventListener("pointermove", event => {
+      if (!activePointers.has(event.pointerId)) return;
+      const point = pointFor(event);
+      activePointers.set(event.pointerId, { id: event.pointerId, ...point });
+      if (activePointers.size >= 2 && gesture && gesture.type === "pinch") {
+        updatePinch();
+      } else if (activePointers.size === 1 && gesture && gesture.type === "drag") {
+        const dx = point.x - gesture.lastX;
+        const dy = point.y - gesture.lastY;
+        gesture.lastX = point.x;
+        gesture.lastY = point.y;
+        state.offsetX += dx;
+        state.offsetY += dy;
+        clampCropOffset();
+        renderCrop();
+      }
+    });
+    const finishPointer = event => {
+      activePointers.delete(event.pointerId);
+      beginGesture();
+    };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => els.cropCanvas.addEventListener(type, finishPointer));
+    els.cropCanvas.addEventListener("wheel", event => {
+      if (!state.sourceImage) return;
+      event.preventDefault();
+      const point = pointFor(event);
+      setZoomAt(state.zoom * Math.exp(-event.deltaY * 0.001), point.x, point.y);
+    }, { passive: false });
+  }
+
+  function syncZoomControl() {
+    els.zoomSlider.value = String(state.zoom);
+    els.zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+
+  function setZoomAt(value, anchorX, anchorY) {
+    if (!state.sourceImage) {
+      state.zoom = Math.max(1, Math.min(3, Number(value) || 1));
+      syncZoomControl();
+      return;
+    }
+    const nextZoom = Math.max(1, Math.min(3, Number(value) || 1));
+    const imageX = (anchorX - state.offsetX) / state.drawScale;
+    const imageY = (anchorY - state.offsetY) / state.drawScale;
+    state.zoom = nextZoom;
+    state.drawScale = state.baseScale * state.zoom;
+    state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
+    state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+    state.offsetX = anchorX - imageX * state.drawScale;
+    state.offsetY = anchorY - imageY * state.drawScale;
+    clampCropOffset();
+    syncZoomControl();
+    renderCrop();
+  }
+
+  function showPwaUpdateBanner(registration) {
+    const waiting = registration && registration.waiting;
+    if (!waiting || !navigator.serviceWorker.controller) return;
+    waitingServiceWorker = waiting;
+    els.pwaUpdateBanner?.classList.remove("hidden");
+  }
+
+  async function registerPwaServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+
+    try {
+      serviceWorkerRegistration = await navigator.serviceWorker.register("./sw.js");
+      showPwaUpdateBanner(serviceWorkerRegistration);
+
+      serviceWorkerRegistration.addEventListener("updatefound", () => {
+        const installing = serviceWorkerRegistration.installing;
+        if (!installing) return;
+        installing.addEventListener("statechange", () => {
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
+            showPwaUpdateBanner(serviceWorkerRegistration);
+          }
+        });
+      });
+
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloadAfterPwaUpdate) window.location.reload();
+      });
+
+      // Ask the browser to check for a new service worker on each app launch.
+      serviceWorkerRegistration.update().catch(() => undefined);
+    } catch (error) {
+      // The site remains fully usable in the browser even if PWA caching is unavailable.
+      console.warn("Service Worker registration failed:", error);
+    }
+  }
+
+  function bindPwaUpdateEvents() {
+    els.applyPwaUpdateButton?.addEventListener("click", () => {
+      if (!waitingServiceWorker) {
+        serviceWorkerRegistration?.update().catch(() => undefined);
+        return;
+      }
+      reloadAfterPwaUpdate = true;
+      waitingServiceWorker.postMessage({ type: "SKIP_WAITING" });
+      els.applyPwaUpdateButton.disabled = true;
+      els.applyPwaUpdateButton.textContent = "Оновлюємо…";
+    });
+
+    els.dismissPwaUpdateButton?.addEventListener("click", () => {
+      els.pwaUpdateBanner.classList.add("hidden");
+    });
+  }
+
+  function isLocalDevelopment() {
+    return ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  }
+
+  async function disablePwaForLocalDevelopment() {
+    if (!("serviceWorker" in navigator)) return false;
+
+    const reloadGuardKey = "epaper_manager_local_sw_cleanup_reload";
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      const appBasePath = new URL("./", window.location.href).pathname;
+      const appRegistrations = registrations.filter(registration => {
+        const scope = new URL(registration.scope);
+        return scope.origin === window.location.origin
+          && (scope.pathname === appBasePath || scope.pathname.startsWith(appBasePath));
+      });
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      const hadAppRegistration = appRegistrations.length > 0;
+
+      await Promise.all(appRegistrations.map(registration => registration.unregister()));
+
+      // Remove only this application's caches; leave other localhost projects untouched.
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames
+        .filter(name => name.startsWith("epaper-manager-shell-"))
+        .map(name => caches.delete(name)));
+
+      // A page already controlled by a worker stays controlled until navigation.
+      // Reload once after unregistering so OAuth starts in a worker-free page.
+      if (hadController || hadAppRegistration) {
+        if (sessionStorage.getItem(reloadGuardKey) !== "1") {
+          sessionStorage.setItem(reloadGuardKey, "1");
+          window.location.reload();
+          return true;
+        }
+      } else {
+        sessionStorage.removeItem(reloadGuardKey);
+      }
+    } catch (error) {
+      console.warn("Could not disable the Service Worker for local development:", error);
+    }
+
+    return false;
+  }
+
+  async function init() {
+    bindEvents();
+
+    if (isLocalDevelopment()) {
+      // Local Dropbox OAuth must not be intercepted by a stale PWA worker.
+      // Any previously registered worker and only this app's caches are removed automatically.
+      const reloadStarted = await disablePwaForLocalDevelopment();
+      if (reloadStarted) return;
+    } else {
+      bindPwaUpdateEvents();
+      registerPwaServiceWorker();
+    }
+
+    renderDisplaySettings();
+    renderConfigUrl();
+    setOrientation("horizontal");
+    if (!isConfigured()) {
+      els.configWarning.classList.remove("hidden");
+      els.loginButton.disabled = true;
+      els.loginButton.title = "Налаштуй Dropbox App Key у config.js";
+    }
+
+    const handledCallback = await finishOAuthFromRedirect();
+    if (handledCallback) return;
+    if (restoreToken()) {
+      await bootApplication();
+    } else {
+      showLogin();
+    }
+  }
+
+  init().catch(error => showLogin(`Неочікувана помилка: ${error.message}`));
+})();
