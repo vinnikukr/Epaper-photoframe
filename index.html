@@ -134,7 +134,7 @@
             <div class="crop-stage"><canvas id="cropCanvas" aria-label="Попередній перегляд кадрування"></canvas><div class="crop-hint">Перетягни фото · два пальці — масштабування</div></div>
             <div class="zoom-row"><label for="zoomSlider">Масштаб</label><input id="zoomSlider" type="range" min="1" max="3" step="0.01" value="1"><span id="zoomValue">100%</span></div>
             <div class="threshold-control">
-              <div class="zoom-row threshold-row"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="1" value="150"><span id="thresholdValue">150</span></div>
+              <div class="zoom-row threshold-row"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="1" value="120"><span id="thresholdValue">120</span></div>
               <div class="slider-hints"><span>Темніше</span><span>Світліше</span></div>
             </div>
             <div class="target-note"><span id="targetDimensions">Оберіть дисплей</span><span id="targetPaletteNote">PNG · Atkinson</span></div>
@@ -179,6 +179,28 @@
             <img id="photoPreviewImage" alt="" />
             <p id="photoPreviewError" class="photo-preview-error hidden" role="status">Не вдалося завантажити фотографію.</p>
             <button id="nextPhotoButton" class="photo-preview-nav next" type="button" aria-label="Наступне фото" title="Наступне фото">›</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="deleteConfirmDialog" class="delete-confirm-dialog" aria-labelledby="deleteConfirmTitle" aria-describedby="deleteConfirmDescription">
+        <div class="delete-confirm-shell">
+          <div class="delete-confirm-heading">
+            <div class="delete-confirm-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-2 6h10l-.8 11.2a1.9 1.9 0 0 1-1.9 1.8H9.7a1.9 1.9 0 0 1-1.9-1.8L7 9Zm3 2v8h1.6v-8H10Zm3.4 0v8H15v-8h-1.6Z" />
+              </svg>
+            </div>
+            <div>
+              <h2 id="deleteConfirmTitle">Видалити фотографію?</h2>
+              <p class="delete-confirm-subtitle">Цю дію не можна скасувати</p>
+            </div>
+          </div>
+          <p id="deleteConfirmFilename" class="delete-confirm-filename"></p>
+          <p id="deleteConfirmDescription" class="delete-confirm-description">Фото буде видалено з Dropbox і з відповідного списку фоторамки.</p>
+          <div class="delete-confirm-actions">
+            <button id="cancelDeleteButton" class="button button-secondary" type="button" autofocus>Скасувати</button>
+            <button id="confirmDeleteButton" class="button button-danger" type="button">Видалити фото</button>
           </div>
         </div>
       </dialog>

@@ -52,6 +52,8 @@
     photoPreviewError: $("photoPreviewError"), closePhotoPreviewButton: $("closePhotoPreviewButton"),
     photoPreviewStage: document.querySelector(".photo-preview-stage"),
     previousPhotoButton: $("previousPhotoButton"), nextPhotoButton: $("nextPhotoButton"),
+    deleteConfirmDialog: $("deleteConfirmDialog"), deleteConfirmFilename: $("deleteConfirmFilename"),
+    cancelDeleteButton: $("cancelDeleteButton"), confirmDeleteButton: $("confirmDeleteButton"),
     pwaUpdateBanner: $("pwaUpdateBanner"), applyPwaUpdateButton: $("applyPwaUpdateButton"),
     dismissPwaUpdateButton: $("dismissPwaUpdateButton")
   };
@@ -71,7 +73,7 @@
     libraryOrientation: "horizontal",
     sourceFile: null,
     sourceImage: null,
-    threshold: 150,
+    threshold: 120,
     sourceObjectUrl: null,
     zoom: 1,
     offsetX: 0,
@@ -81,9 +83,13 @@
     drawingWidth: 0,
     drawingHeight: 0,
     processed: false,
+    // Keeps the final landscape-oriented image that will be uploaded to the frame.
+    // The visible preview may use a portrait-oriented copy for vertical photos.
+    exportCanvas: null,
     busy: false,
     previewItems: [],
-    previewIndex: -1
+    previewIndex: -1,
+    pendingDeletePath: null
   };
 
   let serviceWorkerRegistration = null;
@@ -473,15 +479,41 @@
     return entries;
   }
 
-  async function ensureFolder(path) {
+  async function ensureFolder(path, rootEntries) {
+    const normalizedPath = path.toLowerCase();
+    const findFolder = entries => (entries || []).find(entry =>
+      String(entry.path_lower || "").toLowerCase() === normalizedPath
+    );
+    const existing = findFolder(rootEntries);
+    if (existing) {
+      if (existing[".tag"] !== "folder") {
+        throw new Error(`Dropbox path already exists but is not a folder: ${path}`);
+      }
+      return;
+    }
+
     try {
       await apiRpc("files/create_folder_v2", { path, autorename: false });
     } catch (error) {
+      // Another request may have created the folder after the root listing.
       if (!String(error.message).includes("path/conflict") && !String(error.message).includes("conflict")) throw error;
+      const latestEntries = await listFolderAll("");
+      const createdByAnotherRequest = findFolder(latestEntries);
+      if (!createdByAnotherRequest || createdByAnotherRequest[".tag"] !== "folder") throw error;
     }
   }
 
   async function ensureSharedLink(path) {
+    // Look up an existing direct link first instead of deliberately triggering
+    // shared_link_already_exists on every workspace update.
+    const findExistingLink = async () => {
+      const result = await apiRpc("sharing/list_shared_links", { path, direct_only: true });
+      return (result.links || []).find(item => item.url)?.url || "";
+    };
+
+    const existingUrl = await findExistingLink();
+    if (existingUrl) return existingUrl;
+
     try {
       const result = await apiRpc("sharing/create_shared_link_with_settings", {
         path,
@@ -489,11 +521,11 @@
       });
       return result.url;
     } catch (error) {
+      // Handle a race where another request created the link after our lookup.
       if (!String(error.message).includes("shared_link_already_exists") && !String(error.message).includes("already_exists")) throw error;
-      const result = await apiRpc("sharing/list_shared_links", { path, direct_only: true });
-      const link = (result.links || []).find(item => item.url);
-      if (!link) throw error;
-      return link.url;
+      const linkUrl = await findExistingLink();
+      if (!linkUrl) throw error;
+      return linkUrl;
     }
   }
 
@@ -609,8 +641,9 @@
     els.photoGrid.classList.add("hidden");
     els.libraryEmpty.classList.add("hidden");
     try {
-      await ensureFolder(`/${targetFor("horizontal").folder}`);
-      await ensureFolder(`/${targetFor("vertical").folder}`);
+      const rootEntries = await listFolderAll("");
+      await ensureFolder(`/${targetFor("horizontal").folder}`, rootEntries);
+      await ensureFolder(`/${targetFor("vertical").folder}`, rootEntries);
       await loadDeviceConfig();
       state.history = await loadHistory();
 
@@ -879,7 +912,7 @@
       remove.className = "photo-action danger";
       remove.type = "button";
       remove.textContent = "Видалити";
-      remove.addEventListener("click", () => deletePhoto(photo.path));
+      remove.addEventListener("click", () => requestDeletePhoto(photo.path));
       actions.append(copy, remove);
       info.append(name, date, actions);
       card.append(previewButton, info);
@@ -923,9 +956,36 @@
     }
   }
 
+  function requestDeletePhoto(path) {
+    const photo = state.history.photos.find(item => item.path === path);
+    if (!photo || state.busy) return;
+
+    state.pendingDeletePath = path;
+    els.deleteConfirmFilename.textContent = photo.name;
+    if (typeof els.deleteConfirmDialog.showModal === "function") {
+      els.deleteConfirmDialog.showModal();
+    } else if (window.confirm(`Видалити фотографію ${photo.name} з Dropbox та зі списку фоторамки?`)) {
+      state.pendingDeletePath = null;
+      void deletePhoto(path);
+    }
+  }
+
+  async function confirmDeletePhoto() {
+    const path = state.pendingDeletePath;
+    if (!path) return;
+    state.pendingDeletePath = null;
+    els.deleteConfirmDialog.close();
+    await deletePhoto(path);
+  }
+
   async function deletePhoto(path) {
     const photo = state.history.photos.find(item => item.path === path);
-    if (!photo || !window.confirm(`Видалити «${photo.name}» із Dropbox та зі списку фоторамки?`)) return;
+    if (!photo || state.busy) return;
+
+    state.busy = true;
+    els.confirmDeleteButton.disabled = true;
+    els.cancelDeleteButton.disabled = true;
+    els.confirmDeleteButton.textContent = "Видаляємо…";
     try {
       setStatus("Видаляємо фотографію та оновлюємо списки…", false, true);
       await apiRpc("files/delete_v2", { path });
@@ -934,6 +994,11 @@
       setStatus("Фотографію видалено. Списки ESPHome оновлено.");
     } catch (error) {
       setStatus(`Не вдалося видалити фото: ${error.message}`, true, true);
+    } finally {
+      state.busy = false;
+      els.confirmDeleteButton.disabled = false;
+      els.cancelDeleteButton.disabled = false;
+      els.confirmDeleteButton.textContent = "Видалити фото";
     }
   }
 
@@ -1032,9 +1097,10 @@
     state.sourceImage = null;
     state.sourceFile = null;
     state.processed = false;
+    state.exportCanvas = null;
   }
 
-  function applyAtkinson(imageData, threshold = 150, paletteName = "BWR") {
+  function applyAtkinson(imageData, threshold = 120, paletteName = "BWR") {
     const { width, height, data } = imageData;
     const buffer = new Float32Array(data.length);
     for (let i = 0; i < data.length; i += 4) {
@@ -1105,6 +1171,17 @@
     return rotated;
   }
 
+  function rotateCanvasRight(sourceCanvas) {
+    const rotated = document.createElement("canvas");
+    rotated.width = sourceCanvas.height;
+    rotated.height = sourceCanvas.width;
+    const context = rotated.getContext("2d", { alpha: false });
+    context.translate(rotated.width, 0);
+    context.rotate(Math.PI / 2);
+    context.drawImage(sourceCanvas, 0, 0);
+    return rotated;
+  }
+
   async function processPhoto() {
     if (!state.sourceImage) return;
     const display = currentDisplay();
@@ -1127,13 +1204,28 @@
       }
       const sourcePixels = sourceCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
       const result = applyAtkinson(sourcePixels, state.threshold, display.palette);
-      els.resultCanvas.width = result.width;
-      els.resultCanvas.height = result.height;
-      els.resultCanvas.getContext("2d").putImageData(result, 0, 0);
+
+      // Keep the actual export in the panel's landscape orientation. For a
+      // vertical photo, show a clockwise-rotated copy so the preview remains upright.
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = result.width;
+      exportCanvas.height = result.height;
+      exportCanvas.getContext("2d").putImageData(result, 0, 0);
+      state.exportCanvas = exportCanvas;
+
+      const previewCanvas = state.currentOrientation === "vertical"
+        ? rotateCanvasRight(exportCanvas)
+        : exportCanvas;
+      els.resultCanvas.width = previewCanvas.width;
+      els.resultCanvas.height = previewCanvas.height;
+      const previewContext = els.resultCanvas.getContext("2d", { alpha: false });
+      previewContext.clearRect(0, 0, els.resultCanvas.width, els.resultCanvas.height);
+      previewContext.drawImage(previewCanvas, 0, 0);
+
       state.processed = true;
       els.editor.classList.add("hidden");
       els.processedPanel.classList.remove("hidden");
-      setStatus(`Фото підготовлено: ${result.width} × ${result.height}, палітра ${display.palette}.`);
+      setStatus(`Фото підготовлено: ${display.width} × ${display.height} px для E-Paper, палітра ${display.palette}. Перегляд вертикальний, файл для рамки — альбомний.`);
     } catch (error) {
       setStatus(`Помилка обробки зображення: ${error.message}`, true);
     } finally {
@@ -1167,7 +1259,8 @@
     els.saveButton.textContent = "Завантаження у Dropbox…";
     try {
       const target = targetFor(state.currentOrientation);
-      const blob = await canvasToBlob(els.resultCanvas);
+      if (!state.exportCanvas) throw new Error("Не знайдено підготовлене зображення для експорту. Оброби фото ще раз.");
+      const blob = await canvasToBlob(state.exportCanvas);
       const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 17);
       const filename = `${sanitizeFileName(state.sourceFile.name)}_${timestamp}.png`;
       const path = `/${target.folder}/${filename}`;
@@ -1256,6 +1349,14 @@
     els.profileSettingsButton.addEventListener("click", () => setProfileSettingsOpen(state.viewMode !== "profile"));
     els.retryBootstrapButton.addEventListener("click", bootApplication);
     els.closePhotoPreviewButton.addEventListener("click", () => els.photoPreviewDialog.close());
+    els.cancelDeleteButton.addEventListener("click", () => els.deleteConfirmDialog.close());
+    els.confirmDeleteButton.addEventListener("click", confirmDeletePhoto);
+    els.deleteConfirmDialog.addEventListener("click", event => {
+      if (event.target === els.deleteConfirmDialog) els.deleteConfirmDialog.close();
+    });
+    els.deleteConfirmDialog.addEventListener("close", () => {
+      state.pendingDeletePath = null;
+    });
     els.previousPhotoButton.addEventListener("click", () => navigatePhotoPreview(-1));
     els.nextPhotoButton.addEventListener("click", () => navigatePhotoPreview(1));
 

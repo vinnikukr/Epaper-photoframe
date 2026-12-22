@@ -325,3 +325,54 @@ h1 { margin: 15px 0 17px; font-size: clamp(34px, 4.4vw, 54px); letter-spacing: -
     .page-shell { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
   }
 }
+
+
+/* Styled confirmation before deleting a photo from Dropbox */
+.delete-confirm-dialog {
+  width: min(430px, calc(100vw - 28px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid #e5e9ed;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 24px 70px rgba(10,20,32,.25);
+}
+.delete-confirm-dialog::backdrop { background: rgba(15,24,34,.5); backdrop-filter: blur(3px); }
+.delete-confirm-shell { padding: 24px; }
+.delete-confirm-heading { display: flex; align-items: center; gap: 13px; }
+.delete-confirm-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #c34d4d;
+  background: #fff0f0;
+}
+.delete-confirm-icon svg { width: 22px; height: 22px; fill: currentColor; }
+.delete-confirm-heading h2 { margin: 0; color: #344353; font-size: 16px; letter-spacing: -.25px; }
+.delete-confirm-subtitle { margin: 4px 0 0; color: #929ca5; font-size: 11px; }
+.delete-confirm-filename {
+  margin: 20px 0 10px;
+  padding: 11px 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid #edf0f3;
+  border-radius: 9px;
+  color: #455565;
+  background: #f7f9fb;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.delete-confirm-description { margin: 0; color: #697784; font-size: 12px; line-height: 1.6; }
+.delete-confirm-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 23px; }
+.button-danger { color: #fff; background: #d64f4f; box-shadow: 0 4px 11px rgba(214,79,79,.15); }
+.button-danger:hover:not(:disabled) { background: #bc3f3f; transform: translateY(-1px); }
+.button-danger:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 480px) {
+  .delete-confirm-shell { padding: 20px; }
+  .delete-confirm-actions { flex-direction: column-reverse; }
+  .delete-confirm-actions .button { width: 100%; }
+}
