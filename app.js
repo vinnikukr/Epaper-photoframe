@@ -44,8 +44,8 @@
     processedPanel: $("processedPanel"), resultCanvas: $("resultCanvas"), processButton: $("processButton"),
     saveButton: $("saveButton"), cancelPhotoButton: $("cancelPhotoButton"), editAgainButton: $("editAgainButton"),
     startOverButton: $("startOverButton"), refreshButton: $("refreshButton"), photoGrid: $("photoGrid"),
-    libraryLoading: $("libraryLoading"), libraryEmpty: $("libraryEmpty"), horizontalCount: $("horizontalCount"),
-    verticalCount: $("verticalCount"), horizontalListUrl: $("horizontalListUrl"), verticalListUrl: $("verticalListUrl"),
+    libraryLoading: $("libraryLoading"), libraryEmpty: $("libraryEmpty"), landscapeCount: $("landscapeCount"),
+    portraitCount: $("portraitCount"), landscapeListUrl: $("landscapeListUrl"), portraitListUrl: $("portraitListUrl"),
     rebuildListButton: $("rebuildListButton"), statusMessage: $("statusMessage"),
     photoPreviewDialog: $("photoPreviewDialog"), photoPreviewImage: $("photoPreviewImage"),
     photoPreviewName: $("photoPreviewName"), photoPreviewDate: $("photoPreviewDate"),
@@ -109,11 +109,11 @@
     "У прошивці потрібне лише одне постійне посилання — на config.json цієї Dropbox-рамки.": "The firmware needs just one permanent link: the config.json file for this frame's Dropbox account.",
     "Спочатку збережи профіль дисплея": "Save the display profile first",
     "Копіювати URL": "Copy URL",
-    "ESPHome завантажує config.json, вибирає horizontal або vertical і отримує URL відповідного списку. Сам config.json і списки мають публічні посилання для читання; доступ самого сайту до Dropbox обмежений App Folder.": "ESPHome downloads config.json, selects horizontal or vertical, and retrieves the URL of the corresponding list. The config.json file and lists have public read-only links; the website itself has access only to the Dropbox App Folder.",
+    "ESPHome завантажує config.json, вибирає landscape або portrait і отримує URL відповідного списку. Сам config.json і списки мають публічні посилання для читання; доступ самого сайту до Dropbox обмежений App Folder.": "ESPHome downloads config.json, selects landscape or portrait, and retrieves the URL of the corresponding list. The config.json file and lists have public read-only links; the website itself has access only to the Dropbox App Folder.",
     "Додати фото": "Add photo",
     "Орієнтація рамки": "Frame orientation",
-    "Горизонтальна": "Landscape",
-    "Вертикальна": "Portrait",
+    "Альбомна": "Landscape",
+    "Портретна": "Portrait",
     "Перетягни фото сюди": "Drop a photo here",
     "або": "or",
     "обери файл": "choose a file",
@@ -180,7 +180,7 @@
     "Підтверджуємо авторизацію та готуємо робочу область.": "Confirming authorization and preparing your workspace.",
     "Сесія Dropbox завершилася. Увійди знову.": "Your Dropbox session has expired. Please sign in again.",
     "Некоректний history.json": "Invalid history.json file",
-    "У config.json відсутні посилання horizontal або vertical.": "The config.json file is missing the horizontal or vertical link.",
+    "У config.json відсутні посилання landscape або portrait.": "The config.json file is missing the landscape or portrait link.",
     "Не вдалося завантажити бібліотеку": "Could not load the library",
     "Підключаємо Dropbox…": "Connecting to Dropbox…",
     "Перевіряємо акаунт, профіль дисплея та бібліотеку.": "Checking your account, display profile, and library.",
@@ -377,14 +377,14 @@
     tokenExpiry: 0,
     account: null,
     history: { version: HISTORY_VERSION, updatedAt: null, photos: [] },
-    listUrls: { horizontal: "", vertical: "" },
+    listUrls: { landscape: "", portrait: "" },
     configUrl: "",
     display: null,
     // UI is driven by one explicit mode to avoid showing workspace content
     // before Dropbox has finished loading the account profile and library.
     viewMode: "loading",
-    currentOrientation: "horizontal",
-    libraryOrientation: "horizontal",
+    currentOrientation: "landscape",
+    libraryOrientation: "landscape",
     sourceFile: null,
     sourceImage: null,
     threshold: 120,
@@ -399,7 +399,7 @@
     drawingHeight: 0,
     processed: false,
     // Keeps the final landscape-oriented image that will be uploaded to the frame.
-    // The visible preview may use a portrait-oriented copy for vertical photos.
+    // The visible preview may use a portrait-oriented copy for portrait photos.
     exportCanvas: null,
     busy: false,
     previewItems: [],
@@ -412,9 +412,9 @@
   let reloadAfterPwaUpdate = false;
 
   function targetFor(orientation = state.currentOrientation) {
-    const fallback = orientation === "vertical"
-      ? { folder: "Vertical", list: "list_vertical.txt" }
-      : { folder: "Horizontal", list: "list_horizontal.txt" };
+    const fallback = orientation === "portrait"
+      ? { folder: "Portrait", list: "portrait_list.txt" }
+      : { folder: "Landscape", list: "landscape_list.txt" };
     const supplied = CONFIG.TARGETS && CONFIG.TARGETS[orientation];
     return { ...fallback, ...(supplied || {}) };
   }
@@ -432,7 +432,7 @@
     // The three-color BWR panel benefits from a lighter threshold and no
     // shadow compression. BWRY keeps the established Atkinson defaults.
     return display && String(display.palette).toUpperCase() === "BWR"
-      ? { threshold: 150, shadowStrength: 0 }
+      ? { threshold: 150, shadowStrength: 20 }
       : { threshold: 120, shadowStrength: 40 };
   }
 
@@ -470,7 +470,7 @@
     if (!display) return { width: 880, height: 528 };
     // Portrait photos are cropped upright, then rotated 90° counter-clockwise
     // into the panel's fixed landscape output dimensions.
-    return orientation === "vertical"
+    return orientation === "portrait"
       ? { width: display.height, height: display.width }
       : { width: display.width, height: display.height };
   }
@@ -923,8 +923,8 @@
       if (!previousDisplay || String(previousDisplay.palette).toUpperCase() !== String(state.display.palette).toUpperCase()) {
         applyProcessingDefaults(state.display);
       }
-      if (typeof parsed.horizontal !== "string" || typeof parsed.vertical !== "string") {
-        throw new Error("У config.json відсутні посилання horizontal або vertical.");
+      if (typeof parsed.landscape !== "string" || typeof parsed.portrait !== "string") {
+        throw new Error("У config.json відсутні посилання landscape або portrait.");
       }
       state.configUrl = await ensureSharedLink(CONFIG_PATH);
       return parsed;
@@ -962,7 +962,7 @@
     const historyBlob = new Blob([JSON.stringify(state.history, null, 2)], { type: "application/json" });
     await apiUpload(HISTORY_PATH, historyBlob, "overwrite");
 
-    for (const orientation of ["horizontal", "vertical"]) {
+    for (const orientation of ["landscape", "portrait"]) {
       const target = targetFor(orientation);
       const lines = photos
         .filter(photo => photo.orientation === orientation && photo.sharedUrl)
@@ -979,8 +979,8 @@
       const deviceConfig = {
         version: 1,
         display: { profile: state.display.profile || "custom", width: display.width, height: display.height, palette: display.palette },
-        horizontal: directDownloadUrl(state.listUrls.horizontal),
-        vertical: directDownloadUrl(state.listUrls.vertical)
+        landscape: directDownloadUrl(state.listUrls.landscape),
+        portrait: directDownloadUrl(state.listUrls.portrait)
       };
       await apiUpload(CONFIG_PATH, new Blob([JSON.stringify(deviceConfig, null, 2)], { type: "application/json" }), "overwrite");
       state.configUrl = await ensureSharedLink(CONFIG_PATH);
@@ -998,13 +998,13 @@
     els.libraryEmpty.classList.add("hidden");
     try {
       const rootEntries = await listFolderAll("");
-      await ensureFolder(`/${targetFor("horizontal").folder}`, rootEntries);
-      await ensureFolder(`/${targetFor("vertical").folder}`, rootEntries);
+      await ensureFolder(`/${targetFor("landscape").folder}`, rootEntries);
+      await ensureFolder(`/${targetFor("portrait").folder}`, rootEntries);
       await loadDeviceConfig();
       state.history = await loadHistory();
 
       const remoteEntries = [];
-      for (const orientation of ["horizontal", "vertical"]) {
+      for (const orientation of ["landscape", "portrait"]) {
         const target = targetFor(orientation);
         const entries = await listFolderAll(`/${target.folder}`);
         for (const entry of entries.filter(isImageEntry)) remoteEntries.push({ entry, orientation });
@@ -1113,7 +1113,7 @@
     clearToken();
     state.account = null;
     state.history = { version: HISTORY_VERSION, updatedAt: null, photos: [] };
-    state.listUrls = { horizontal: "", vertical: "" };
+    state.listUrls = { landscape: "", portrait: "" };
     state.configUrl = "";
     state.display = null;
     state.viewMode = "loading";
@@ -1144,13 +1144,13 @@
   function fitPhotoPreviewImage(photo) {
     const image = els.photoPreviewImage;
     const stage = els.photoPreviewStage;
-    if (!photo || photo.orientation !== "vertical") {
+    if (!photo || photo.orientation !== "portrait") {
       image.style.maxWidth = "";
       image.style.maxHeight = "";
       return;
     }
 
-    // Vertical photos are stored landscape after the required 90° left turn
+    // Portrait photos are stored landscape after the required 90° left turn
     // for the e-paper panel. Rotate them right only for on-screen viewing.
     const stageStyle = window.getComputedStyle(stage);
     const availableWidth = stage.clientWidth
@@ -1170,12 +1170,12 @@
     const photo = state.previewItems[state.previewIndex];
     if (!photo || !photo.sharedUrl) return;
 
-    const isVertical = photo.orientation === "vertical";
+    const isPortrait = photo.orientation === "portrait";
     els.photoPreviewName.textContent = photo.name || "Фотографія";
     els.photoPreviewDate.textContent = formatDate(photo.addedAt);
     els.photoPreviewError.classList.add("hidden");
     els.photoPreviewImage.classList.remove("hidden");
-    els.photoPreviewImage.classList.toggle("is-rotated", isVertical);
+    els.photoPreviewImage.classList.toggle("is-rotated", isPortrait);
     els.photoPreviewImage.style.maxWidth = "";
     els.photoPreviewImage.style.maxHeight = "";
     els.photoPreviewImage.alt = photo.name || "Перегляд фотографії";
@@ -1224,10 +1224,10 @@
 
   function renderLibrary() {
     const photos = state.history.photos || [];
-    const horizontal = photos.filter(photo => photo.orientation === "horizontal");
-    const vertical = photos.filter(photo => photo.orientation === "vertical");
-    els.horizontalCount.textContent = String(horizontal.length);
-    els.verticalCount.textContent = String(vertical.length);
+    const landscape = photos.filter(photo => photo.orientation === "landscape");
+    const portrait = photos.filter(photo => photo.orientation === "portrait");
+    els.landscapeCount.textContent = String(landscape.length);
+    els.portraitCount.textContent = String(portrait.length);
     const current = getLibraryPhotos(state.libraryOrientation);
 
     els.photoGrid.replaceChildren();
@@ -1236,13 +1236,13 @@
       const card = document.createElement("article");
       card.className = "photo-card";
       const previewButton = document.createElement("button");
-      previewButton.className = `photo-preview-button${photo.orientation === "vertical" ? " is-vertical" : ""}`;
+      previewButton.className = `photo-preview-button${photo.orientation === "portrait" ? " is-portrait" : ""}`;
       previewButton.type = "button";
       previewButton.disabled = !photo.sharedUrl;
       previewButton.setAttribute("aria-label", `Переглянути фото: ${photo.name || "photo.png"}`);
       previewButton.title = "Переглянути фото";
       const img = document.createElement("img");
-      img.className = `photo-thumb${photo.orientation === "vertical" ? " is-rotated" : ""}`;
+      img.className = `photo-thumb${photo.orientation === "portrait" ? " is-rotated" : ""}`;
       img.alt = photo.name || "E-Paper photo";
       img.loading = "lazy";
       img.src = photo.sharedUrl ? rawImageUrl(photo.sharedUrl) : "";
@@ -1366,7 +1366,7 @@
     els.targetPaletteNote.textContent = display ? `PNG · Atkinson · ${display.palette}` : "PNG · Atkinson";
     if (state.sourceImage) {
       resetCropGeometry();
-      els.editorTitle.textContent = `Кадрування · ${orientation === "vertical" ? "вертикальне" : "горизонтальне"}`;
+      els.editorTitle.textContent = `Кадрування · ${orientation === "portrait" ? "вертикальне" : "горизонтальне"}`;
     }
   }
 
@@ -1578,7 +1578,7 @@
       await new Promise(resolve => requestAnimationFrame(resolve));
       renderCrop();
       let sourceCanvas = els.cropCanvas;
-      if (state.currentOrientation === "vertical") {
+      if (state.currentOrientation === "portrait") {
         sourceCanvas = rotateCanvasLeft(els.cropCanvas);
       }
       // The physical panel and every stored PNG always use landscape panel dimensions.
@@ -1590,14 +1590,14 @@
       const result = applyAtkinson(shadowAdjustedPixels, state.threshold, display.palette);
 
       // Keep the actual export in the panel's landscape orientation. For a
-      // vertical photo, show a clockwise-rotated copy so the preview remains upright.
+      // portrait photo, show a clockwise-rotated copy so the preview remains upright.
       const exportCanvas = document.createElement("canvas");
       exportCanvas.width = result.width;
       exportCanvas.height = result.height;
       exportCanvas.getContext("2d").putImageData(result, 0, 0);
       state.exportCanvas = exportCanvas;
 
-      const previewCanvas = state.currentOrientation === "vertical"
+      const previewCanvas = state.currentOrientation === "portrait"
         ? rotateCanvasRight(exportCanvas)
         : exportCanvas;
       els.resultCanvas.width = previewCanvas.width;
@@ -2086,7 +2086,7 @@
     renderDisplaySettings();
     syncProcessingControls();
     renderConfigUrl();
-    setOrientation("horizontal");
+    setOrientation("landscape");
     if (!isConfigured()) {
       els.configWarning.classList.remove("hidden");
       els.loginButton.disabled = true;

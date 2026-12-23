@@ -16,7 +16,7 @@ The interface, cropping, and Atkinson dithering run directly in the browser. Eac
 - Atkinson threshold with “Darker” and “Lighter” labels; BWR and BWRY palettes.
 - Full-size photo preview with navigation buttons, keyboard controls, and swipe gestures.
 - Uploading and deleting photos in Dropbox, and updating the lists and `history.json`.
-- One permanent `config.json` URL for ESPHome. The `list_horizontal.txt` and `list_vertical.txt` files can be updated without reflashing the frame.
+- One permanent `config.json` URL for ESPHome. The `landscape_list.txt` and `portrait_list.txt` files can be updated without reflashing the frame.
 - PWA support: add to the Android or iPhone home screen, launch in a standalone window, cache the application shell, and receive controlled updates.
 
 ## 1. Create a Dropbox App
@@ -105,17 +105,17 @@ Each Dropbox account gets its own independent structure:
 Dropbox/
 └── Apps/
     └── E-Paper Manager/
-        ├── Horizontal/
-        ├── Vertical/
-        ├── list_horizontal.txt
-        ├── list_vertical.txt
+        ├── Landscape/
+        ├── Portrait/
+        ├── landscape_list.txt
+        ├── portrait_list.txt
         ├── config.json
         └── history.json
 ```
 
-- `Horizontal/` — processed landscape PNG files.
-- `Vertical/` — portrait photos rotated into the format required by the E-Paper panel.
-- `list_horizontal.txt` and `list_vertical.txt` — one direct PNG URL per line.
+- `Landscape/` — processed landscape PNG files.
+- `Portrait/` — portrait photos rotated into the format required by the E-Paper panel.
+- `landscape_list.txt` and `portrait_list.txt` — one direct PNG URL per line.
 - `config.json` — the display profile and the URLs of both lists used by ESPHome.
 - `history.json` — photo metadata used by the web app.
 
@@ -130,8 +130,8 @@ Example `config.json` for BWR 880 × 528:
     "height": 528,
     "palette": "BWR"
   },
-  "horizontal": "https://www.dropbox.com/.../list_horizontal.txt?dl=1",
-  "vertical": "https://www.dropbox.com/.../list_vertical.txt?dl=1"
+  "landscape": "https://www.dropbox.com/.../landscape_list.txt?dl=1",
+  "portrait": "https://www.dropbox.com/.../portrait_list.txt?dl=1"
 }
 ```
 
@@ -155,7 +155,7 @@ substitutions:
 4. Replace the placeholder with the copied URL.
 5. Build and flash the corresponding ESPHome configuration.
 
-When the ESP32 wakes up, it downloads `config.json`, selects `horizontal` or `vertical` according to the current `list_type`, and then downloads the relevant list. You can change the list URLs later through the app without reflashing the frame.
+When the ESP32 wakes up, it downloads `config.json`, selects `landscape` or `portrait` according to the current `list_type`, and then downloads the relevant list. You can change the list URLs later through the app without reflashing the frame.
 
 The current photo frame behavior remains as follows:
 
@@ -223,7 +223,7 @@ This table matches my wiring. Wire colors are included as a personal assembly re
 ### Buttons
 
 - **Wake up:** GPIO0. The button connects GPIO0 to GND. For pull-up, you can use an external 10 kΩ resistor between GPIO0 and 3.3V or `mode: INPUT_PULLUP` in ESPHome.
-- **Orientation:** GPIO13. Pressing it switches the list between `list_horizontal.txt` and `list_vertical.txt`.
+- **Orientation:** GPIO13. Pressing it switches the list between `landscape_list.txt` and `portrait_list.txt`.
 - **Shared button GND:** PIN 7 (GND) in my build (yellow wire with a black stripe).
 
 ### ESP32 WROVER E power

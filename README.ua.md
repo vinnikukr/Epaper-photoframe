@@ -16,7 +16,7 @@
 - Поріг Atkinson із підписами «Темніше» та «Світліше»; палітри BWR і BWRY.
 - Перегляд фотографій у великому вікні, гортання кнопками, клавішами та свайпами.
 - Завантаження й видалення фотографій у Dropbox, оновлення списків і `history.json`.
-- Один постійний URL `config.json` для ESPHome. Списки `list_horizontal.txt` і `list_vertical.txt` можна оновлювати без перепрошивання рамки.
+- Один постійний URL `config.json` для ESPHome. Списки `landscape_list.txt` і `portrait_list.txt` можна оновлювати без перепрошивання рамки.
 - PWA: встановлення на головний екран Android та iPhone, окреме вікно запуску, кешування оболонки інтерфейсу й контрольоване оновлення версій.
 
 ## 1. Створення Dropbox App
@@ -105,17 +105,17 @@ py -m http.server 8080
 Dropbox/
 └── Apps/
     └── E-Paper Manager/
-        ├── Horizontal/
-        ├── Vertical/
-        ├── list_horizontal.txt
-        ├── list_vertical.txt
+        ├── Landscape/
+        ├── Portrait/
+        ├── landscape_list.txt
+        ├── portrait_list.txt
         ├── config.json
         └── history.json
 ```
 
-- `Horizontal/` — підготовлені горизонтальні PNG.
-- `Vertical/` — підготовлені вертикальні фото, повернуті у форматі для E-Paper панелі.
-- `list_horizontal.txt` і `list_vertical.txt` — по одному прямому URL PNG у кожному рядку.
+- `Landscape/` — підготовлені горизонтальні PNG.
+- `Portrait/` — підготовлені вертикальні фото, повернуті у форматі для E-Paper панелі.
+- `landscape_list.txt` і `portrait_list.txt` — по одному прямому URL PNG у кожному рядку.
 - `config.json` — профіль дисплея та URL обох списків, які використовує ESPHome.
 - `history.json` — службові метадані фотографій для вебзастосунку.
 
@@ -130,8 +130,8 @@ Dropbox/
     "height": 528,
     "palette": "BWR"
   },
-  "horizontal": "https://www.dropbox.com/.../list_horizontal.txt?dl=1",
-  "vertical": "https://www.dropbox.com/.../list_vertical.txt?dl=1"
+  "landscape": "https://www.dropbox.com/.../landscape_list.txt?dl=1",
+  "portrait": "https://www.dropbox.com/.../portrait_list.txt?dl=1"
 }
 ```
 
@@ -155,7 +155,7 @@ substitutions:
 4. Заміни placeholder на скопійований URL.
 5. Збери та проший відповідну ESPHome-конфігурацію.
 
-Під час пробудження ESP32 завантажує `config.json`, вибирає `horizontal` або `vertical` за поточним `list_type`, а потім завантажує потрібний список. Надалі URL самих списків можна змінювати через застосунок — перепрошивати рамку для цього не потрібно.
+Під час пробудження ESP32 завантажує `config.json`, вибирає `landscape` або `portrait` за поточним `list_type`, а потім завантажує потрібний список. Надалі URL самих списків можна змінювати через застосунок — перепрошивати рамку для цього не потрібно.
 
 Поточна логіка фоторамки залишається такою:
 
@@ -222,7 +222,7 @@ Battery + BMS
 ### Кнопки
 
 - **Wake up:** GPIO0. Кнопка замикає GPIO0 на GND. Для підтягування можна використати зовнішній резистор 10 кОм між GPIO0 і 3.3V або `mode: INPUT_PULLUP` у ESPHome.
-- **Orientation:** GPIO13. Натискання перемикає список між `list_horizontal.txt` і `list_vertical.txt`.
+- **Orientation:** GPIO13. Натискання перемикає список між `landscape_list.txt` і `portrait_list.txt`.
 - **Спільний GND кнопок:** PIN 7 (GND) у моїй збірці (жовтий провід із чорною смугою).
 
 ### Живлення ESP32 WROVER E

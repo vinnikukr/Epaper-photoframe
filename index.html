@@ -112,7 +112,7 @@
           <div class="link-value" id="configJsonUrl">Спочатку збережи профіль дисплея</div>
           <button class="button button-small button-secondary" id="copyConfigUrl" type="button">Копіювати URL</button>
         </div>
-        <div class="public-note"><span>ⓘ</span><span>ESPHome завантажує config.json, вибирає horizontal або vertical і отримує URL відповідного списку. Сам config.json і списки мають публічні посилання для читання; доступ самого сайту до Dropbox обмежений App Folder.</span></div>
+        <div class="public-note"><span>ⓘ</span><span>ESPHome завантажує config.json, вибирає landscape або portrait і отримує URL відповідного списку. Сам config.json і списки мають публічні посилання для читання; доступ самого сайту до Dropbox обмежений App Folder.</span></div>
       </section>
       </div>
 
@@ -122,8 +122,8 @@
           <div class="orientation-control">
             <span class="control-label">Орієнтація рамки</span>
             <div class="segmented" role="group" aria-label="Орієнтація рамки">
-              <button class="orientation-button active" data-orientation="horizontal" type="button"><span class="orientation-icon landscape-icon"></span> Горизонтальна</button>
-              <button class="orientation-button" data-orientation="vertical" type="button"><span class="orientation-icon portrait-icon"></span> Вертикальна</button>
+              <button class="orientation-button active" data-orientation="landscape" type="button"><span class="orientation-icon landscape-icon"></span> Альбомна</button>
+              <button class="orientation-button" data-orientation="portrait" type="button"><span class="orientation-icon portrait-icon"></span> Портретна</button>
             </div>
           </div>
 
@@ -175,8 +175,8 @@
         <section class="panel library-panel">
           <div class="panel-heading"><div><span class="step-label">04 / LIBRARY</span><h2>Моя бібліотека</h2></div><span class="heading-icon">▤</span></div>
           <div class="library-tabs" role="tablist" aria-label="Папки фотографій">
-            <button class="library-tab active" data-library="horizontal" type="button" role="tab"><span class="orientation-icon landscape-icon"></span> Horizontal <b id="horizontalCount">0</b></button>
-            <button class="library-tab" data-library="vertical" type="button" role="tab"><span class="orientation-icon portrait-icon"></span> Vertical <b id="verticalCount">0</b></button>
+            <button class="library-tab active" data-library="landscape" type="button" role="tab"><span class="orientation-icon landscape-icon"></span> Landscape <b id="landscapeCount">0</b></button>
+            <button class="library-tab" data-library="portrait" type="button" role="tab"><span class="orientation-icon portrait-icon"></span> Portrait <b id="portraitCount">0</b></button>
           </div>
           <div id="libraryLoading" class="library-empty"><span class="loader"></span><strong>Завантаження бібліотеки…</strong><small>Синхронізуємо файли з Dropbox</small></div>
           <div id="photoGrid" class="photo-grid hidden"></div>

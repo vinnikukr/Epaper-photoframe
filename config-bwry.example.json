@@ -6,6 +6,6 @@
     "height": 480,
     "palette": "BWRY"
   },
-  "horizontal": "https://www.dropbox.com/.../list_horizontal.txt?dl=1",
-  "vertical": "https://www.dropbox.com/.../list_vertical.txt?dl=1"
+  "landscape": "https://www.dropbox.com/.../landscape_list.txt?dl=1",
+  "portrait": "https://www.dropbox.com/.../portrait_list.txt?dl=1"
 }

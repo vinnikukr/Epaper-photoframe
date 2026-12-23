@@ -30,7 +30,7 @@ esphome:
             level: INFO
             format: "⚪ BOOT: Clearing screen..."
         - lambda: |-
-            ESP_LOGI("orientation", "📂 CURRENT ORIENTATION: %s", (id(list_type) == 1 ? "VERTICAL" : "LANDSCAPE"));
+            ESP_LOGI("orientation", "📂 CURRENT ORIENTATION: %s", (id(list_type) == 1 ? "PORTRAIT" : "LANDSCAPE"));
         # - component.update: my_display
 
 esp32:
@@ -134,7 +134,7 @@ globals:
     type: int
     restore_value: yes
     initial_value: "-1"
-  # 0 - landscape (list_horizontal.txt), 1 - vertical (list_vertical.txt)
+  # 0 - landscape (landscape_list.txt), 1 - portrait (portrait_list.txt)
   - id: list_type
     type: int
     restore_value: yes
@@ -187,7 +187,7 @@ script:
                     - lambda: |-
                         id(list_url).clear();
                         const bool parsed = json::parse_json(body, [](JsonObject root) -> bool {
-                          const char *key = (id(list_type) == 1) ? "vertical" : "horizontal";
+                          const char *key = (id(list_type) == 1) ? "portrait" : "landscape";
                           if (!root[key].is<const char*>()) {
                             ESP_LOGE("config", "Missing or invalid '%s' URL in config.json", key);
                             return false;

@@ -12,8 +12,8 @@ window.EPAPER_CONFIG = {
 
   // Dropbox App Folder subfolders and list filenames are the same for every account.
   TARGETS: {
-    horizontal: { folder: "Horizontal", list: "list_horizontal.txt" },
-    vertical:   { folder: "Vertical",   list: "list_vertical.txt" }
+    landscape: { folder: "Landscape", list: "landscape_list.txt" },
+    portrait:   { folder: "Portrait",   list: "portrait_list.txt" }
   },
 
   // Built-in display presets. More presets can be added here without changing the crop pipeline.
