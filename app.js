@@ -38,7 +38,7 @@
     appLoadingPanel: $("appLoadingPanel"), appLoadingTitle: $("appLoadingTitle"), appLoadingDescription: $("appLoadingDescription"), retryBootstrapButton: $("retryBootstrapButton"),
     welcomeRow: document.querySelector(".welcome-row"), workspaceGrid: document.querySelector(".workspace-grid"), appFooter: document.querySelector(".app-footer"),
     photoInput: $("photoInput"), dropZone: $("dropZone"), editor: $("editor"), editorTitle: $("editorTitle"),
-    cropCanvas: $("cropCanvas"), zoomSlider: $("zoomSlider"), zoomValue: $("zoomValue"), thresholdSlider: $("thresholdSlider"), thresholdValue: $("thresholdValue"), targetDimensions: $("targetDimensions"), targetPaletteNote: $("targetPaletteNote"),
+    cropCanvas: $("cropCanvas"), zoomSlider: $("zoomSlider"), zoomValue: $("zoomValue"), thresholdSlider: $("thresholdSlider"), thresholdValue: $("thresholdValue"), resetThresholdButton: $("resetThresholdButton"), shadowSlider: $("shadowSlider"), shadowValue: $("shadowValue"), resetShadowButton: $("resetShadowButton"), targetDimensions: $("targetDimensions"), targetPaletteNote: $("targetPaletteNote"),
     displayProfile: $("displayProfile"), customProfileFields: $("customProfileFields"), customWidth: $("customWidth"), customHeight: $("customHeight"), customPalette: $("customPalette"), profileSummary: $("profileSummary"), saveDisplayProfile: $("saveDisplayProfile"), paletteRow: $("paletteRow"),
     configJsonUrl: $("configJsonUrl"), copyConfigUrl: $("copyConfigUrl"),
     processedPanel: $("processedPanel"), resultCanvas: $("resultCanvas"), processButton: $("processButton"),
@@ -74,6 +74,7 @@
     sourceFile: null,
     sourceImage: null,
     threshold: 120,
+    shadowStrength: 40,
     sourceObjectUrl: null,
     zoom: 1,
     offsetX: 0,
@@ -111,6 +112,43 @@
     const palette = String(state.display.palette || "").toUpperCase();
     if (!width || !height || !PALETTES[palette]) return null;
     return { ...state.display, width, height, palette, colors: PALETTES[palette] };
+  }
+
+  function getProcessingDefaults(display = currentDisplay()) {
+    // The three-color BWR panel benefits from a lighter threshold and no
+    // shadow compression. BWRY keeps the established Atkinson defaults.
+    return display && String(display.palette).toUpperCase() === "BWR"
+      ? { threshold: 150, shadowStrength: 0 }
+      : { threshold: 120, shadowStrength: 40 };
+  }
+
+  function syncProcessingControls() {
+    const defaults = getProcessingDefaults();
+    els.thresholdSlider.value = String(state.threshold);
+    els.thresholdValue.textContent = String(state.threshold);
+    els.shadowSlider.value = String(state.shadowStrength);
+    els.shadowValue.textContent = `${state.shadowStrength}%`;
+    els.resetThresholdButton.title = `Скинути до ${defaults.threshold}`;
+    els.resetThresholdButton.setAttribute("aria-label", `Скинути поріг до ${defaults.threshold}`);
+    els.resetShadowButton.title = `Скинути до ${defaults.shadowStrength}%`;
+    els.resetShadowButton.setAttribute("aria-label", `Скинути тіні до ${defaults.shadowStrength}%`);
+  }
+
+  function applyProcessingDefaults(display = currentDisplay()) {
+    const defaults = getProcessingDefaults(display);
+    state.threshold = defaults.threshold;
+    state.shadowStrength = defaults.shadowStrength;
+    syncProcessingControls();
+  }
+
+  function resetThresholdToDefault() {
+    state.threshold = getProcessingDefaults().threshold;
+    syncProcessingControls();
+  }
+
+  function resetShadowToDefault() {
+    state.shadowStrength = getProcessingDefaults().shadowStrength;
+    syncProcessingControls();
   }
 
   function cropDimensions(orientation = state.currentOrientation) {
@@ -566,7 +604,11 @@
     try {
       const blob = await apiDownload(CONFIG_PATH);
       const parsed = JSON.parse(await blob.text());
+      const previousDisplay = state.display;
       state.display = normalizeDisplayConfig(parsed);
+      if (!previousDisplay || String(previousDisplay.palette).toUpperCase() !== String(state.display.palette).toUpperCase()) {
+        applyProcessingDefaults(state.display);
+      }
       if (typeof parsed.horizontal !== "string" || typeof parsed.vertical !== "string") {
         throw new Error("У config.json відсутні посилання horizontal або vertical.");
       }
@@ -1100,6 +1142,33 @@
     state.exportCanvas = null;
   }
 
+  // Compress only the darker tonal range before dithering. RGB channels are
+  // scaled equally so the original hue is preserved as much as possible.
+  // A strength of 0 leaves the source pixels untouched.
+  function applyShadowCompression(imageData, strength = 0) {
+    const amount = Math.max(0, Math.min(50, Number(strength) || 0)) / 100;
+    if (amount === 0) return imageData;
+
+    const { width, height, data } = imageData;
+    const adjusted = new Uint8ClampedArray(data);
+    const shadowLimit = 190;
+
+    for (let i = 0; i < adjusted.length; i += 4) {
+      const r = adjusted[i];
+      const g = adjusted[i + 1];
+      const b = adjusted[i + 2];
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const shadowWeight = Math.max(0, (shadowLimit - luminance) / shadowLimit);
+      const factor = 1 - amount * shadowWeight * shadowWeight;
+
+      adjusted[i] = r * factor;
+      adjusted[i + 1] = g * factor;
+      adjusted[i + 2] = b * factor;
+    }
+
+    return new ImageData(adjusted, width, height);
+  }
+
   function applyAtkinson(imageData, threshold = 120, paletteName = "BWR") {
     const { width, height, data } = imageData;
     const buffer = new Float32Array(data.length);
@@ -1203,7 +1272,8 @@
         throw new Error(`Невірний розмір результату: ${sourceCanvas.width} × ${sourceCanvas.height}; очікується ${display.width} × ${display.height}.`);
       }
       const sourcePixels = sourceCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
-      const result = applyAtkinson(sourcePixels, state.threshold, display.palette);
+      const shadowAdjustedPixels = applyShadowCompression(sourcePixels, state.shadowStrength);
+      const result = applyAtkinson(shadowAdjustedPixels, state.threshold, display.palette);
 
       // Keep the actual export in the panel's landscape orientation. For a
       // vertical photo, show a clockwise-rotated copy so the preview remains upright.
@@ -1329,6 +1399,9 @@
       els.saveDisplayProfile.textContent = "Збереження…";
       if (state.sourceImage) resetCropGeometry();
       await persistWorkspace();
+      if (!previous || String(previous.palette).toUpperCase() !== String(nextDisplay.palette).toUpperCase()) {
+        applyProcessingDefaults(nextDisplay);
+      }
       setViewMode("workspace");
       setStatus(`Профіль ${nextDisplay.palette} ${nextDisplay.width} × ${nextDisplay.height} збережено. config.json оновлено.`);
     } catch (error) {
@@ -1428,6 +1501,12 @@
       state.threshold = Number(els.thresholdSlider.value);
       els.thresholdValue.textContent = String(state.threshold);
     });
+    els.shadowSlider.addEventListener("input", () => {
+      state.shadowStrength = Number(els.shadowSlider.value);
+      els.shadowValue.textContent = `${state.shadowStrength}%`;
+    });
+    els.resetThresholdButton.addEventListener("click", resetThresholdToDefault);
+    els.resetShadowButton.addEventListener("click", resetShadowToDefault);
     els.processButton.addEventListener("click", processPhoto);
     els.saveButton.addEventListener("click", saveProcessedPhoto);
     els.cancelPhotoButton.addEventListener("click", resetPhotoFlow);
@@ -1687,6 +1766,7 @@
     }
 
     renderDisplaySettings();
+    syncProcessingControls();
     renderConfigUrl();
     setOrientation("horizontal");
     if (!isConfigured()) {

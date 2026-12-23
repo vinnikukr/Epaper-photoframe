@@ -132,11 +132,26 @@
           <div id="editor" class="editor hidden">
             <div class="editor-topline"><div><span class="step-label">02 / CROP</span><h3 id="editorTitle">Кадрування</h3></div><button id="cancelPhotoButton" class="text-button" type="button">Скасувати</button></div>
             <div class="crop-stage"><canvas id="cropCanvas" aria-label="Попередній перегляд кадрування"></canvas><div class="crop-hint">Перетягни фото · два пальці — масштабування</div></div>
-            <div class="zoom-row"><label for="zoomSlider">Масштаб</label><input id="zoomSlider" type="range" min="1" max="3" step="0.01" value="1"><span id="zoomValue">100%</span></div>
-            <div class="threshold-control">
-              <div class="zoom-row threshold-row"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="1" value="120"><span id="thresholdValue">120</span></div>
-              <div class="slider-hints"><span>Темніше</span><span>Світліше</span></div>
-            </div>
+            <details class="editor-settings">
+              <summary>
+                <span class="editor-settings-copy">
+                  <strong>Налаштування фото</strong>
+                  <small>Масштаб · Поріг · Тіні</small>
+                </span>
+              </summary>
+              <div class="editor-settings-content">
+                <div class="zoom-row"><label for="zoomSlider">Масштаб</label><input id="zoomSlider" type="range" min="1" max="3" step="0.01" value="1"><span id="zoomValue">100%</span></div>
+                <div class="threshold-control">
+                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="5" value="120"><span id="thresholdValue">120</span><button id="resetThresholdButton" class="slider-reset-button" type="button" aria-label="Скинути поріг до значення за замовчуванням">Скинути</button></div>
+                  <div class="slider-hints"><span>Темніше</span><span>Світліше</span></div>
+                </div>
+                <div class="threshold-control shadow-control">
+                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="shadowSlider">Тіні</label><input id="shadowSlider" type="range" min="0" max="50" step="5" value="40"><span id="shadowValue">40%</span><button id="resetShadowButton" class="slider-reset-button" type="button" aria-label="Скинути тіні до значення за замовчуванням">Скинути</button></div>
+                  <div class="slider-hints"><span>Без змін</span><span>Менше зернистості</span></div>
+                  <p class="shadow-help">Затемнює темні ділянки перед Atkinson, не змінюючи світлі тони.</p>
+                </div>
+              </div>
+            </details>
             <div class="target-note"><span id="targetDimensions">Оберіть дисплей</span><span id="targetPaletteNote">PNG · Atkinson</span></div>
             <button id="processButton" class="button button-primary button-block" type="button">Обробити фото <span>→</span></button>
           </div>
