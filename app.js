@@ -58,6 +58,320 @@
     dismissPwaUpdateButton: $("dismissPwaUpdateButton")
   };
 
+  const LANGUAGE_STORAGE_KEY = "epaper_manager_language";
+  let uiLanguage = "uk";
+  try {
+    uiLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "uk";
+  } catch { /* Language preference is optional when storage is unavailable. */ }
+
+  const EN_TEXT = {
+    "Керування фотографіями для E-Paper фоторамки через Dropbox": "Manage photos for your E-Paper frame through Dropbox",
+    "E-Paper Manager — головна": "E-Paper Manager — home",
+    "ПРОФІЛЬ ДИСПЛЕЯ": "DISPLAY PROFILE",
+    "ПОСИЛАННЯ ДЛЯ ESPHOME": "ESPHOME LINKS",
+    "Орієнтація рамки": "Frame orientation",
+    "Попередній перегляд кадрування": "Crop preview",
+    "Скинути поріг до значення за замовчуванням": "Reset threshold to default",
+    "Скинути тіні до значення за замовчуванням": "Reset shadows to default",
+    "Папки фотографій": "Photo folders",
+    "Закрити перегляд": "Close preview",
+    "Закрити повідомлення": "Dismiss notification",
+    "Мова інтерфейсу": "Interface language",
+    "Dropbox не підключено": "Dropbox not connected",
+    "Профіль дисплея": "Display profile",
+    "Вийти": "Sign out",
+    "Твоя фоторамка.": "Your photo frame.",
+    "Твій Dropbox.": "Your Dropbox.",
+    "Завантажуй фотографії, готуй їх для E-Paper дисплея та керуй списками зображень. Файли зберігаються у твоєму Dropbox.": "Upload photos, prepare them for your E-Paper display, and manage image lists. Your files are stored in your Dropbox.",
+    "Увійти через Dropbox": "Sign in with Dropbox",
+    "Спочатку вкажи Dropbox App Key у файлі": "Set your Dropbox App Key in",
+    "Підключаємо Dropbox…": "Connecting to Dropbox…",
+    "Перевіряємо акаунт, профіль дисплея та бібліотеку.": "Checking your account, display profile, and library.",
+    "Спробувати ще раз": "Try again",
+    "Керування фотографіями": "Photo management",
+    "Обробляй зображення та надсилай їх безпосередньо у свою папку Dropbox.": "Prepare images and send them directly to your Dropbox folder.",
+    "Оновити бібліотеку": "Refresh library",
+    "Початкове налаштування фоторамки": "Initial frame setup",
+    "Обери дисплей один раз. Профіль і посилання для ESPHome збережуться у твоєму Dropbox.": "Choose your display once. The profile and ESPHome link will be saved in your Dropbox.",
+    "Дисплей цієї фоторамки": "This frame's display",
+    "Налаштування зберігаються в твоєму Dropbox і не залежать від інших користувачів.": "Settings are stored in your Dropbox and are independent of other users.",
+    "Модель дисплея": "Display model",
+    "Оберіть дисплей…": "Select a display…",
+    "Власні параметри": "Custom settings",
+    "Ширина панелі (px)": "Panel width (px)",
+    "Висота панелі (px)": "Panel height (px)",
+    "Палітра": "Palette",
+    "BWR · 3 кольори": "BWR · 3 colors",
+    "BWRY · 4 кольори": "BWRY · 4 colors",
+    "Спочатку обери модель дисплея та збережи налаштування.": "Choose a display model and save the settings first.",
+    "Зберегти профіль": "Save profile",
+    "Конфігурація фоторамки": "Frame configuration",
+    "У прошивці потрібне лише одне постійне посилання — на config.json цієї Dropbox-рамки.": "The firmware needs just one permanent link: the config.json file for this frame's Dropbox account.",
+    "Спочатку збережи профіль дисплея": "Save the display profile first",
+    "Копіювати URL": "Copy URL",
+    "ESPHome завантажує config.json, вибирає horizontal або vertical і отримує URL відповідного списку. Сам config.json і списки мають публічні посилання для читання; доступ самого сайту до Dropbox обмежений App Folder.": "ESPHome downloads config.json, selects horizontal or vertical, and retrieves the URL of the corresponding list. The config.json file and lists have public read-only links; the website itself has access only to the Dropbox App Folder.",
+    "Додати фото": "Add photo",
+    "Орієнтація рамки": "Frame orientation",
+    "Горизонтальна": "Landscape",
+    "Вертикальна": "Portrait",
+    "Перетягни фото сюди": "Drop a photo here",
+    "або": "or",
+    "обери файл": "choose a file",
+    "на пристрої": "on your device",
+    "JPG, PNG або WebP · одне фото за раз. Спочатку збережи профіль дисплея.": "JPG, PNG, or WebP · one photo at a time. Save the display profile first.",
+    "Кадрування": "Crop",
+    "Скасувати": "Cancel",
+    "Перетягни фото · два пальці — масштабування": "Drag the photo · use two fingers to zoom",
+    "Налаштування фото": "Photo settings",
+    "Масштаб · Поріг · Тіні": "Zoom · Threshold · Shadows",
+    "Масштаб": "Zoom",
+    "Поріг": "Threshold",
+    "Скинути": "Reset",
+    "Темніше": "Darker",
+    "Світліше": "Lighter",
+    "Тіні": "Shadows",
+    "Без змін": "No change",
+    "Менше зернистості": "Less grain",
+    "Затемнює темні ділянки перед Atkinson, не змінюючи світлі тони.": "Darkens shadow areas before Atkinson without changing lighter tones.",
+    "Оберіть дисплей": "Select a display",
+    "PNG · Atkinson": "PNG · Atkinson",
+    "Обробити фото": "Process photo",
+    "Результат обробки": "Processed result",
+    "Зберегти у Dropbox": "Save to Dropbox",
+    "Змінити кадр": "Adjust crop",
+    "Обрати інше фото": "Choose another photo",
+    "Моя бібліотека": "My library",
+    "Завантаження бібліотеки…": "Loading library…",
+    "Синхронізуємо файли з Dropbox": "Syncing files with Dropbox",
+    "Тут поки немає фотографій": "No photos here yet",
+    "Додай перше фото — воно з’явиться тут після обробки.": "Add your first photo. It will appear here after processing.",
+    "Dropbox / Apps / E-Paper Manager": "Dropbox / Apps / E-Paper Manager",
+    "Оновити списки": "Refresh lists",
+    "Перегляд фотографії": "Photo preview",
+    "Закрити перегляд": "Close preview",
+    "Попереднє фото": "Previous photo",
+    "Наступне фото": "Next photo",
+    "Не вдалося завантажити фотографію.": "Could not load the photo.",
+    "Видалити фотографію?": "Delete photo?",
+    "Цю дію не можна скасувати": "This action cannot be undone",
+    "Фото буде видалено з Dropbox і з відповідного списку фоторамки.": "The photo will be deleted from Dropbox and from the corresponding frame list.",
+    "Видалити фото": "Delete photo",
+    "Обробка зображень відбувається локально у браузері": "Image processing runs locally in your browser",
+    "Доступна нова версія": "An update is available",
+    "Онови застосунок, щоб отримати останні зміни.": "Update the app to get the latest changes.",
+    "Оновити": "Update",
+    "Чорний": "Black",
+    "Білий": "White",
+    "Червоний": "Red",
+    "Жовтий": "Yellow",
+    "Профіль ще не налаштовано. Обери BWR, BWRY або власні параметри.": "No display profile has been configured yet. Choose BWR, BWRY, or custom settings.",
+    "Власний профіль.": "Custom profile.",
+    "Профіль збережено у Dropbox.": "Profile saved to Dropbox.",
+    "Закрити": "Close",
+    "Профіль": "Profile",
+    "Повернутися до бібліотеки": "Return to library",
+    "Відкрити налаштування профілю дисплея": "Open display profile settings",
+    "config.json містить некоректний профіль дисплея.": "config.json contains an invalid display profile.",
+    "Не вдалося завантажити дані Dropbox": "Could not load Dropbox data",
+    "Перевір підключення та спробуй ще раз.": "Check your connection and try again.",
+    "OAuth потребує HTTPS. Відкрий сайт через GitHub Pages або localhost.": "OAuth requires HTTPS. Open the site through GitHub Pages or localhost.",
+    "Не вдалося перевірити OAuth state. Спробуй увійти ще раз.": "Could not verify the OAuth state. Please sign in again.",
+    "Завершуємо підключення Dropbox…": "Finishing Dropbox connection…",
+    "Підтверджуємо авторизацію та готуємо робочу область.": "Confirming authorization and preparing your workspace.",
+    "Сесія Dropbox завершилася. Увійди знову.": "Your Dropbox session has expired. Please sign in again.",
+    "Некоректний history.json": "Invalid history.json file",
+    "У config.json відсутні посилання horizontal або vertical.": "The config.json file is missing the horizontal or vertical link.",
+    "Не вдалося завантажити бібліотеку": "Could not load the library",
+    "Підключаємо Dropbox…": "Connecting to Dropbox…",
+    "Перевіряємо акаунт, профіль дисплея та бібліотеку.": "Checking your account, display profile, and library.",
+    "Синхронізуємо бібліотеку…": "Syncing library…",
+    "Не вдалося завершити синхронізацію. Перевір інтернет-з'єднання та повтори спробу.": "Could not complete synchronization. Check your internet connection and try again.",
+    "Dropbox акаунт": "Dropbox account",
+    "Dropbox підключено. Бібліотека синхронізована.": "Dropbox connected. Library synchronized.",
+    "Ти вийшов із Dropbox.": "You have signed out of Dropbox.",
+    "Створюється…": "Creating…",
+    "Фотографія": "Photo",
+    "Перегляд фотографії": "Photo preview",
+    "Для цієї фотографії немає посилання для перегляду.": "There is no preview link for this photo.",
+    "Переглянути фото": "View photo",
+    "Копіювати URL": "Copy URL",
+    "Посилання на фото скопійовано.": "Photo link copied.",
+    "Видалити": "Delete",
+    "Видаляємо…": "Deleting…",
+    "Видаляємо фотографію та оновлюємо списки…": "Deleting photo and updating lists…",
+    "Фотографію видалено. Списки ESPHome оновлено.": "Photo deleted. ESPHome lists updated.",
+    "Спочатку обери та збережи профіль дисплея.": "Choose and save a display profile first.",
+    "Формат файлу не підтримується. Використай JPG, PNG або WebP.": "This file format is not supported. Use JPG, PNG, or WebP.",
+    "Файл завеликий. Максимальний розмір для прототипу — 30 МБ.": "The file is too large. The prototype supports files up to 30 MB.",
+    "Не вдалося відкрити це зображення.": "Could not open this image.",
+    "Обробка…": "Processing…",
+    "Браузер не зміг створити PNG.": "The browser could not create the PNG file.",
+    "Не знайдено підготовлене зображення для експорту. Оброби фото ще раз.": "No prepared image was found for export. Please process the photo again.",
+    "Завантаження у Dropbox…": "Uploading to Dropbox…",
+    "Перевір ширину, висоту та палітру власного профілю.": "Check the width, height, and palette of the custom profile.",
+    "Обери модель дисплея перед збереженням.": "Choose a display model before saving.",
+    "Збереження…": "Saving…",
+    "Списки та config.json перезаписано.": "Lists and config.json have been rewritten.",
+    "URL config.json скопійовано.": "config.json URL copied.",
+    "Налаштуй Dropbox App Key у config.js": "Set the Dropbox App Key in config.js",
+    "Неочікувана помилка": "Unexpected error",
+    "Не вдалося відкрити це зображення.": "Could not open this image.",
+    "Вкажи роздільність панелі та одну з доступних палітр.": "Enter the panel resolution and choose one of the available palettes."
+  };
+
+  const EN_PATTERNS = [
+    [/^Скинути до (\d+)%?$/, (_m, value) => `Reset to ${value}${_m.endsWith("%") ? "%" : ""}`],
+    [/^Скинути поріг до (\d+)$/, (_m, value) => `Reset threshold to ${value}`],
+    [/^Скинути тіні до (\d+)%$/, (_m, value) => `Reset shadows to ${value}%`],
+    [/^([A-Z]+) · ([\d.]+) × ([\d.]+) px · (\d+) кольори\. (Власний профіль\.|Профіль збережено у Dropbox\.)$/, (_m, palette, width, height, count, ending) => `${palette} · ${width} × ${height} px · ${count} colors. ${ending === "Власний профіль." ? "Custom profile." : "Profile saved to Dropbox."}`],
+    [/^([A-Z]+) · ([\d.]+) × ([\d.]+) px · (\d+) кольори\. Натисни «Зберегти профіль»\.$/, (_m, palette, width, height, count) => `${palette} · ${width} × ${height} px · ${count} colors. Click “Save profile”.`],
+    [/^Не вдалося розпочати авторизацію: (.*)$/, (_m, error) => `Could not start authorization: ${error}`],
+    [/^Dropbox не надав доступ: (.*)$/, (_m, error) => `Dropbox did not grant access: ${error}`],
+    [/^Помилка авторизації Dropbox: (.*)$/, (_m, error) => `Dropbox authorization error: ${error}`],
+    [/^Перевір підключення та спробуй ще раз: (.*)$/, (_m, error) => `Check your connection and try again: ${error}`],
+    [/^Не вдалося завантажити (.*)$/, (_m, path) => `Could not download ${path}`],
+    [/^Не вдалося записати (.*) \(HTTP (\d+)\)$/, (_m, path, status) => `Could not upload ${path} (HTTP ${status})`],
+    [/^Помилка синхронізації: (.*)$/, (_m, error) => `Synchronization error: ${error}`],
+    [/^Не вдалося видалити фото: (.*)$/, (_m, error) => `Could not delete photo: ${error}`],
+    [/^Не вдалося оновити списки: (.*)$/, (_m, error) => `Could not update lists: ${error}`],
+    [/^Не вдалося зберегти профіль: (.*)$/, (_m, error) => `Could not save profile: ${error}`],
+    [/^Не вдалося зберегти фото: (.*)$/, (_m, error) => `Could not save photo: ${error}`],
+    [/^Помилка обробки зображення: (.*)$/, (_m, error) => `Image processing error: ${error}`],
+    [/^Неочікувана помилка: (.*)$/, (_m, error) => `Unexpected error: ${error}`],
+    [/^Переглянути фото: (.*)$/, (_m, name) => `View photo: ${name}`],
+    [/^Видалити фотографію (.*) з Dropbox та зі списку фоторамки\?$/, (_m, name) => `Delete ${name} from Dropbox and the frame's photo list?`],
+    [/^Завантажено: (.*)$/, (_m, name) => `Loaded: ${name}`],
+    [/^Кадрування · (вертикальне|горизонтальне)$/, (_m, orientation) => `Crop · ${orientation === "вертикальне" ? "portrait" : "landscape"}`],
+    [/^Невірний розмір результату: (.*); очікується (.*)\.$/, (_m, actual, expected) => `Unexpected output dimensions: ${actual}; expected ${expected}.`],
+    [/^Фото підготовлено: (.*) px для E-Paper, палітра (.*)\. Перегляд вертикальний, файл для рамки — альбомний\.$/, (_m, dimensions, palette) => `Photo prepared: ${dimensions} px for E-Paper, ${palette} palette. The preview is portrait; the frame file is landscape.`],
+    [/^Завантажуємо (.*) у Dropbox…$/, (_m, filename) => `Uploading ${filename} to Dropbox…`],
+    [/^Фото збережено\. (.*) оновлено — посилання готове для ESPHome\.$/, (_m, list) => `Photo saved. ${list} updated — the link is ready for ESPHome.`],
+    [/^Профіль (.*) (\d+) × (\d+) збережено\. config\.json оновлено\.$/, (_m, palette, width, height) => `Profile ${palette} ${width} × ${height} saved. config.json updated.`],
+    [/^Невідомий режим інтерфейсу: (.*)$/, (_m, mode) => `Unknown interface mode: ${mode}`]
+  ];
+
+  function translateSourceText(source) {
+    if (uiLanguage !== "en" || !source) return source;
+    const trimmed = source.trim();
+    const leading = source.match(/^\s*/)?.[0] || "";
+    const trailing = source.match(/\s*$/)?.[0] || "";
+    let translated = EN_TEXT[trimmed];
+    if (translated === undefined) {
+      for (const [pattern, replace] of EN_PATTERNS) {
+        const match = trimmed.match(pattern);
+        if (match) {
+          translated = replace(...match);
+          break;
+        }
+      }
+    }
+    return translated === undefined ? source : `${leading}${translated}${trailing}`;
+  }
+
+  const originalTextNodes = new WeakMap();
+  const renderedTextNodes = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const renderedAttributes = new WeakMap();
+  let localizationObserver = null;
+  let applyingLocalization = false;
+  const LOCALIZED_ATTRIBUTES = ["aria-label", "title", "placeholder", "alt"];
+
+  function translateTextNode(node) {
+    if (!originalTextNodes.has(node)) {
+      originalTextNodes.set(node, node.nodeValue);
+    } else if (renderedTextNodes.has(node) && node.nodeValue !== renderedTextNodes.get(node)) {
+      originalTextNodes.set(node, node.nodeValue);
+    }
+    const translated = translateSourceText(originalTextNodes.get(node));
+    if (node.nodeValue !== translated) {
+      applyingLocalization = true;
+      node.nodeValue = translated;
+      applyingLocalization = false;
+    }
+    renderedTextNodes.set(node, translated);
+  }
+
+  function translateElementAttributes(element) {
+    let originals = originalAttributes.get(element);
+    let rendered = renderedAttributes.get(element);
+    if (!originals) { originals = new Map(); originalAttributes.set(element, originals); }
+    if (!rendered) { rendered = new Map(); renderedAttributes.set(element, rendered); }
+
+    for (const attribute of LOCALIZED_ATTRIBUTES) {
+      if (!element.hasAttribute(attribute)) continue;
+      const current = element.getAttribute(attribute);
+      if (!originals.has(attribute) || (rendered.has(attribute) && current !== rendered.get(attribute))) {
+        originals.set(attribute, current);
+      }
+      const translated = translateSourceText(originals.get(attribute));
+      if (current !== translated) {
+        applyingLocalization = true;
+        element.setAttribute(attribute, translated);
+        applyingLocalization = false;
+      }
+      rendered.set(attribute, translated);
+    }
+  }
+
+  function translateSubtree(root) {
+    if (!root) return;
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateTextNode(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE && root !== document) return;
+    if (root.nodeType === Node.ELEMENT_NODE) translateElementAttributes(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) translateTextNode(node);
+    if (root.querySelectorAll) root.querySelectorAll("*").forEach(translateElementAttributes);
+  }
+
+  function applyLanguage(language, persist = true) {
+    uiLanguage = language === "en" ? "en" : "uk";
+    document.documentElement.lang = uiLanguage;
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+      const original = "Керування фотографіями для E-Paper фоторамки через Dropbox";
+      description.setAttribute("content", uiLanguage === "en" ? EN_TEXT[original] : original);
+    }
+    document.querySelectorAll("[data-language]").forEach(button => {
+      const active = button.dataset.language === uiLanguage;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    if (persist) {
+      try { localStorage.setItem(LANGUAGE_STORAGE_KEY, uiLanguage); } catch { /* Ignore unavailable storage. */ }
+    }
+    translateSubtree(document.head);
+    translateSubtree(document.body);
+    if (state.accessToken) renderLibrary();
+    if (els.photoPreviewDialog.open) renderPhotoPreview();
+  }
+
+  function startLocalization() {
+    applyLanguage(uiLanguage, false);
+    localizationObserver = new MutationObserver(mutations => {
+      if (applyingLocalization) return;
+      for (const mutation of mutations) {
+        if (mutation.type === "characterData") {
+          translateTextNode(mutation.target);
+        } else if (mutation.type === "attributes") {
+          translateElementAttributes(mutation.target);
+        } else if (mutation.type === "childList") {
+          mutation.addedNodes.forEach(node => translateSubtree(node));
+        }
+      }
+    });
+    localizationObserver.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: LOCALIZED_ATTRIBUTES
+    });
+  }
+
   const state = {
     accessToken: null,
     tokenExpiry: 0,
@@ -980,7 +1294,7 @@
     if (!value) return "";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat("uk-UA", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+    return new Intl.DateTimeFormat(uiLanguage === "en" ? "en-US" : "uk-UA", { day: "2-digit", month: "short", year: "numeric" }).format(date);
   }
 
   async function copyText(text, successMessage) {
@@ -1417,6 +1731,9 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll("[data-language]").forEach(button => {
+      button.addEventListener("click", () => applyLanguage(button.dataset.language));
+    });
     els.loginButton.addEventListener("click", beginOAuth);
     els.logoutButton.addEventListener("click", logout);
     els.profileSettingsButton.addEventListener("click", () => setProfileSettingsOpen(state.viewMode !== "profile"));
@@ -1753,6 +2070,7 @@
   }
 
   async function init() {
+    startLocalization();
     bindEvents();
 
     if (isLocalDevelopment()) {

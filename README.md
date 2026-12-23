@@ -1,43 +1,43 @@
 # E-Paper Manager
 
-Статичний вебзастосунок для підготовки фотографій до E-Paper фоторамок і керування ними через Dropbox. Сайт можна розмістити на GitHub Pages: окремий сервер або власна база даних не потрібні.
+A static web app for preparing photos for E-Paper photo frames and managing them through Dropbox. The site can be hosted on GitHub Pages; no separate server or custom database is required.
 
-Інтерфейс, кадрування та Atkinson dithering працюють безпосередньо в браузері. Кожен користувач входить у власний Dropbox, тому фотографії, історія та конфігурація рамки зберігаються окремо в його App Folder.
+The interface, cropping, and Atkinson dithering run directly in the browser. Each user signs in to their own Dropbox account, so photos, history, and frame configuration are stored separately in that user's App Folder.
 
-## Можливості
+## Features
 
-- Один Dropbox App Key для всіх користувачів; вхід у власний акаунт через OAuth 2.0 Authorization Code + PKCE.
-- Ізольоване сховище кожного користувача в Dropbox App Folder.
-- Профілі дисплеїв BWR 880 × 528, BWRY 800 × 480 і власні розміри з вибором підтримуваної палітри.
-- Горизонтальні фотографії зберігаються у фізичній роздільності панелі.
-- Вертикальні фото кадруються у портретній орієнтації, автоматично повертаються вліво на 90° і зберігаються у фізичній альбомній роздільності панелі.
-- У бібліотеці вертикальні фото показуються вертикально — це лише поворот під час відображення, PNG у Dropbox залишається підготовленим для рамки.
-- Керування кадруванням мишкою або пальцем, масштабування повзунком, Pinch-to-zoom і колесиком миші.
-- Поріг Atkinson із підписами «Темніше» та «Світліше»; палітри BWR і BWRY.
-- Перегляд фотографій у великому вікні, гортання кнопками, клавішами та свайпами.
-- Завантаження й видалення фотографій у Dropbox, оновлення списків і `history.json`.
-- Один постійний URL `config.json` для ESPHome. Списки `list_horizontal.txt` і `list_vertical.txt` можна оновлювати без перепрошивання рамки.
-- PWA: встановлення на головний екран Android та iPhone, окреме вікно запуску, кешування оболонки інтерфейсу й контрольоване оновлення версій.
+- One Dropbox App Key shared by all users; each user signs in to their own account using OAuth 2.0 Authorization Code + PKCE.
+- Isolated storage for each user in their Dropbox App Folder.
+- Display profiles for BWR 880 × 528, BWRY 800 × 480, and custom dimensions with a choice of supported palette.
+- Landscape photos are stored at the panel's native resolution.
+- Portrait photos are cropped in portrait orientation, automatically rotated 90° counter-clockwise, and stored at the panel's native landscape resolution.
+- Portrait photos are displayed upright in the library. This is only a display-time rotation; the PNG stored in Dropbox remains prepared for the frame.
+- Crop control with a mouse or touch, slider zoom, pinch-to-zoom, and mouse wheel support.
+- Atkinson threshold with “Darker” and “Lighter” labels; BWR and BWRY palettes.
+- Full-size photo preview with navigation buttons, keyboard controls, and swipe gestures.
+- Uploading and deleting photos in Dropbox, and updating the lists and `history.json`.
+- One permanent `config.json` URL for ESPHome. The `list_horizontal.txt` and `list_vertical.txt` files can be updated without reflashing the frame.
+- PWA support: add to the Android or iPhone home screen, launch in a standalone window, cache the application shell, and receive controlled updates.
 
-## 1. Створення Dropbox App
+## 1. Create a Dropbox App
 
-Dropbox App створюється один раз власником проєкту. Усі користувачі використовують той самий App Key, але кожен окремо авторизує свій Dropbox.
+The Dropbox App is created once by the project owner. All users use the same App Key, but each user authorizes access to their own Dropbox account.
 
-1. Відкрий [Dropbox App Console](https://www.dropbox.com/developers/apps) та створи застосунок.
-2. Обери **Scoped access**.
-3. Для доступу до файлів обери **App folder**, а не Full Dropbox.
-4. Назви застосунок `E-Paper Manager` (або використовуй іншу назву; тоді Dropbox створить App Folder з цією назвою).
-5. На вкладці **Permissions** увімкни такі scopes:
+1. Open the [Dropbox App Console](https://www.dropbox.com/developers/apps) and create an app.
+2. Select **Scoped access**.
+3. For file access, choose **App folder**, not Full Dropbox.
+4. Name the app `E-Paper Manager` (or use another name; Dropbox will create the App Folder with that name).
+5. On the **Permissions** tab, enable these scopes:
    - `account_info.read`
    - `files.metadata.read`
    - `files.content.read`
    - `files.content.write`
    - `sharing.read`
    - `sharing.write`
-6. На вкладці **Settings** скопіюй **App Key** та увімкни **Allow public clients** для PKCE.
-7. Додай Redirect URI після публікації сайту на GitHub Pages. Для локального тестування можна додати окремо `http://localhost:8080/`.
+6. On the **Settings** tab, copy the **App Key** and enable **Allow public clients** for PKCE.
+7. After publishing the site on GitHub Pages, add its Redirect URI. For local testing, you can also add `http://localhost:8080/`.
 
-У `config.js` потрібно вказати лише публічний App Key:
+Only the public App Key needs to be specified in `config.js`:
 
 ```js
 window.EPAPER_CONFIG = {
@@ -46,60 +46,60 @@ window.EPAPER_CONFIG = {
 };
 ```
 
-`DROPBOX_REDIRECT_URI` можна залишити порожнім: застосунок використовує поточну адресу сторінки. Ця адреса має точно збігатися з Redirect URI, зареєстрованим у Dropbox App.
+`DROPBOX_REDIRECT_URI` can be left empty: the app uses the current page URL. This URL must exactly match the Redirect URI registered in the Dropbox App.
 
-**App Key є публічним ідентифікатором застосунку — його можна зберігати в GitHub. App Secret, access token, refresh token і паролі користувачів ніколи не додавай до репозиторію.** Застосунок використовує PKCE і не потребує App Secret у JavaScript.
+**The App Key is a public application identifier and can be stored on GitHub. Never add the App Secret, access token, refresh token, or user passwords to the repository.** The app uses PKCE and does not need an App Secret in JavaScript.
 
-## 2. Публікація на GitHub Pages
+## 2. Publish on GitHub Pages
 
-Локальна папка проєкту називається `epaper-manager`. Для публікації зручно завантажити **вміст цієї папки** безпосередньо в корінь GitHub-репозиторію — так URL сайту буде коротшим і його легше правильно внести в Dropbox.
+The local project folder is named `epaper-manager`. For publishing, it is easiest to upload the **contents of this folder** directly to the root of your GitHub repository. This keeps the site URL shorter and makes it easier to enter the correct URL in Dropbox.
 
-1. Створи новий GitHub repository, наприклад `epaper-manager`.
-2. Завантаж у репозиторій усі файли та папки з `epaper-manager` (`index.html`, `app.js`, `styles.css`, `config.js`, приклади конфігурації, YAML тощо). Важливо: `index.html` має лежати в корені репозиторію, а не всередині ще однієї вкладеної папки.
-3. Відкрий репозиторій на GitHub і перейди в **Settings → Pages**.
-4. У блоці **Build and deployment** встанови:
+1. Create a new GitHub repository, for example `epaper-manager`.
+2. Upload all files and folders from `epaper-manager` (`index.html`, `app.js`, `styles.css`, `config.js`, configuration examples, YAML files, and so on) to the repository. Important: `index.html` must be in the repository root, not inside another nested folder.
+3. Open the repository on GitHub and go to **Settings → Pages**.
+4. Under **Build and deployment**, set:
    - **Source:** `Deploy from a branch`;
    - **Branch:** `main`;
    - **Folder:** `/ (root)`.
-5. Натисни **Save**. GitHub збереже налаштування й опублікує сайт. Після завершення публікації на цій самій сторінці з'явиться посилання на сайт. Для project repository адреса зазвичай має формат `https://USERNAME.github.io/REPOSITORY/`.
-6. Скопіюй повну адресу сайту. Відкрий **Dropbox App Console → твій застосунок → Settings → OAuth 2 → Redirect URIs** та додай цю адресу **точно**, включно з назвою репозиторію та кінцевим `/`.
-7. Переконайся, що в `config.js` вказаний твій App Key, закоміть зміни та відкрий опублікований сайт.
-8. Натисни **«Увійти через Dropbox»** і дозволь застосунку доступ до його App Folder.
+5. Click **Save**. GitHub will save the settings and publish the site. Once publishing is complete, the site URL will appear on the same page. A project repository URL usually has this format: `https://USERNAME.github.io/REPOSITORY/`.
+6. Copy the full site URL. Open **Dropbox App Console → your app → Settings → OAuth 2 → Redirect URIs** and add that URL **exactly**, including the repository name and the trailing `/`.
+7. Make sure your App Key is set in `config.js`, commit the changes, and open the published site.
+8. Click **“Sign in with Dropbox”** and grant the app access to its App Folder.
 
-Після цього той самий URL сайту можна передати іншим користувачам. Їм не потрібен доступ до GitHub і не потрібно створювати власний Dropbox App: кожен просто входить у свій Dropbox через кнопку на сайті.
+After that, you can share the same site URL with other users. They do not need access to GitHub or their own Dropbox App: each user simply signs in to their own Dropbox account using the button on the site.
 
-### Локальний запуск для тестування
+### Run locally for testing
 
-OAuth працює на HTTPS або `localhost`. У PowerShell:
+OAuth works over HTTPS or on `localhost`. In PowerShell:
 
 ```powershell
 cd path\to\epaper-manager
 py -m http.server 8080
 ```
 
-Відкрий `http://localhost:8080/`. Цю адресу також потрібно заздалегідь додати в Dropbox App → OAuth 2 → Redirect URIs.
+Open `http://localhost:8080/`. This URL must also be added to Dropbox App → OAuth 2 → Redirect URIs in advance.
 
-## 3. Профіль дисплея та Dropbox-структура
+## 3. Display Profile and Dropbox Structure
 
-Під час першого входу застосунок запропонує налаштувати дисплей. Обери готовий профіль або введи власні ширину, висоту та палітру, потім натисни **«Зберегти профіль»**. Після збереження сайт створить `config.json` і покаже посилання для ESPHome.
+When you sign in for the first time, the app will ask you to configure the display. Choose a preset profile or enter a custom width, height, and palette, then click **“Save profile”**. The site will create `config.json` and show the link for ESPHome.
 
-Після початкового налаштування основна сторінка містить блоки додавання фотографій і бібліотеку. Параметри дисплея та посилання `config.json` можна відкрити пізніше через кнопку **«Профіль»** у верхній панелі.
+After the initial setup, the main page contains the photo upload area and library. You can open the display settings and the `config.json` link later using the **“Profile”** button in the top bar.
 
-### Профілі, які вже передбачені
+### Built-in profiles
 
-| Профіль | Роздільність PNG | Палітра |
+| Profile | PNG resolution | Palette |
 |---|---:|---|
-| BWR | 880 × 528 | Чорний, білий, червоний |
-| BWRY | 800 × 480 | Чорний, білий, червоний, жовтий |
-| Власний | Задається користувачем | BWR або BWRY |
+| BWR | 880 × 528 | Black, white, red |
+| BWRY | 800 × 480 | Black, white, red, yellow |
+| Custom | User-defined | BWR or BWRY |
 
-Розмір у профілі — це фізична роздільність дисплея в альбомній орієнтації. Для вертикального фото робоча область кадрування повертається у портретну орієнтацію (наприклад, 528 × 880), але після обробки зображення повертається **вліво на 90°**. Тому фінальний PNG і для горизонтальних, і для вертикальних фото має однакові альбомні розміри панелі.
+The dimensions in a profile represent the display's physical resolution in landscape orientation. For a portrait photo, the crop area is rotated to portrait orientation (for example, 528 × 880), but after processing the image is rotated **90° counter-clockwise**. Therefore, the final PNG has the same landscape panel dimensions for both landscape and portrait source photos.
 
-У бібліотеці вертикальні зображення автоматично повертаються **вправо на 90°** лише для зручного перегляду. Сам файл PNG у Dropbox не змінюється.
+In the library, portrait images are automatically rotated **90° clockwise** for convenient viewing only. The PNG file in Dropbox is not modified.
 
-### Структура Dropbox
+### Dropbox structure
 
-У кожного Dropbox-акаунта створюється власна незалежна структура:
+Each Dropbox account gets its own independent structure:
 
 ```text
 Dropbox/
@@ -113,13 +113,13 @@ Dropbox/
         └── history.json
 ```
 
-- `Horizontal/` — підготовлені горизонтальні PNG.
-- `Vertical/` — підготовлені вертикальні фото, повернуті у форматі для E-Paper панелі.
-- `list_horizontal.txt` і `list_vertical.txt` — по одному прямому URL PNG у кожному рядку.
-- `config.json` — профіль дисплея та URL обох списків, які використовує ESPHome.
-- `history.json` — службові метадані фотографій для вебзастосунку.
+- `Horizontal/` — processed landscape PNG files.
+- `Vertical/` — portrait photos rotated into the format required by the E-Paper panel.
+- `list_horizontal.txt` and `list_vertical.txt` — one direct PNG URL per line.
+- `config.json` — the display profile and the URLs of both lists used by ESPHome.
+- `history.json` — photo metadata used by the web app.
 
-Приклад `config.json` для BWR 880 × 528:
+Example `config.json` for BWR 880 × 528:
 
 ```json
 {
@@ -135,53 +135,54 @@ Dropbox/
 }
 ```
 
-Для BWRY у `display` будуть `width: 800`, `height: 480`, `palette: "BWRY"`. Приклади є у `config.example.json` та `config-bwry.example.json`.
+For BWRY, the `display` object will contain `width: 800`, `height: 480`, and `palette: "BWRY"`. Examples are available in `config.example.json` and `config-bwry.example.json`.
 
-Під час додавання або видалення фото сайт оновлює потрібний список і `history.json`, а також перезаписує `config.json` у тому самому Dropbox-шляху. Завдяки цьому посилання на `config.json` залишається незмінним, навіть коли змінюється вміст списків.
+When a photo is added or deleted, the site updates the relevant list and `history.json`, and also overwrites `config.json` at the same Dropbox path. This keeps the `config.json` URL unchanged even when the contents of the lists change.
 
-## 4. ESPHome: підключення до config.json
+## 4. ESPHome: Connect to config.json
 
-Для кожної фоторамки потрібно один раз скопіювати URL її `config.json` у відповідну прошивку. Це має бути посилання саме з Dropbox-акаунта, до якого належить ця рамка.
+For each photo frame, you only need to copy the URL of its `config.json` into the corresponding firmware once. Make sure the URL belongs to the Dropbox account associated with that frame.
 
-1. Увійди в потрібний Dropbox на сайті E-Paper Manager.
-2. Відкрий **«Профіль»** та скопіюй посилання `config.json`.
-3. У YAML знайди substitution на початку файлу:
+1. Sign in to the appropriate Dropbox account on the E-Paper Manager site.
+2. Open **“Profile”** and copy the `config.json` link.
+3. In your YAML file, find the substitution near the beginning:
 
 ```yaml
 substitutions:
   frame_config_url: "PASTE_THIS_FRAME_CONFIG_JSON_URL_HERE"
 ```
 
-4. Заміни placeholder на скопійований URL.
-5. Збери та проший відповідну ESPHome-конфігурацію.
+4. Replace the placeholder with the copied URL.
+5. Build and flash the corresponding ESPHome configuration.
 
-Під час пробудження ESP32 завантажує `config.json`, вибирає `horizontal` або `vertical` за поточним `list_type`, а потім завантажує потрібний список. Надалі URL самих списків можна змінювати через застосунок — перепрошивати рамку для цього не потрібно.
+When the ESP32 wakes up, it downloads `config.json`, selects `horizontal` or `vertical` according to the current `list_type`, and then downloads the relevant list. You can change the list URLs later through the app without reflashing the frame.
 
-Поточна логіка фоторамки залишається такою:
+The current photo frame behavior remains as follows:
 
-- пробудження за таймером раз на 12 годин;
-- кнопка Wake up для ручного пробудження;
-- кнопка Orientation перемикає горизонтальний і вертикальний список (щоб перемкнути орієнтацію списку, затисни кнопку Orientation і, не відпускаючи її, натисни кнопку Wake up)
-- випадковий вибір фотографії без повтору до перегляду всіх позицій поточного списку;
-- завантаження PNG, оновлення дисплея та повернення в Deep Sleep.
+- Wakes up on a timer every 12 hours.
+- The **Wake up** button can trigger a manual wake-up.
+- The **Orientation** button switches between the landscape and portrait lists. To switch the list orientation, hold the Orientation button and press Wake up without releasing Orientation.
+- Selects a random photo without repeating one until all entries in the current list have been viewed.
+- Downloads the PNG, updates the display, and returns to Deep Sleep.
 
-### Вибір моделі E-Paper дисплея
+### Choose the E-Paper display model
 
-Фізичну модель дисплея та драйвер потрібно вибирати у власному YAML відповідно до документації ESPHome: [ePaper SPI Display (`epaper_spi`)](https://esphome.io/components/display/epaper_spi/).
+Choose the physical display model and driver in your own YAML according to the ESPHome documentation: [ePaper SPI Display (`epaper_spi`)](https://esphome.io/components/display/epaper_spi/).
 
-У моїх збірках перевірені такі моделі:
+The following models have been tested in my builds:
 
-| Модель ESPHome | Панель / профіль | Примітка |
+| ESPHome model | Panel / profile | Notes |
 |---|---|---|
-| `Waveshare-7.5in-HD-B` | BWR, 880 × 528 | 7.5” HD (B), контролер SSD1677 |
-| `Waveshare-7.5in-H` | BWRY, 800 × 480 | Перевірена друга панель; звіряй параметри BUSY та інші піни з актуальною документацією |
+| `Waveshare-7.5in-HD-B` | BWR, 880 × 528 | 7.5” HD (B), SSD1677 controller |
+| `Waveshare-7.5in-H` | BWRY, 800 × 480 | Second tested panel; check BUSY and other pin settings against the current documentation |
 
-**Важливо:** `config.json` визначає розмір і палітру PNG, який готує вебзастосунок. Він не перемикає фізичний драйвер, контролер або GPIO в ESPHome. Якщо змінюється модель панелі чи плата драйвера, потрібно відповідно налаштувати апаратний блок `display:` у YAML.
-У папці esphome_config files лежать файли приклади (YAML та картинки для помилок і відсутнього інтернету) для кожного дисплея
+**Important:** `config.json` defines the size and palette of the PNG prepared by the web app. It does not switch the physical driver, controller, or GPIO settings in ESPHome. If you change the panel model or driver board, update the hardware `display:` block in your YAML accordingly.
 
-## 5. Апаратна схема та підключення
+The `esphome_config` folder contains example files (YAML and images for error and no-internet screens) for each display.
 
-### Загальна схема живлення й дисплея
+## 5. Hardware and Wiring
+
+### General power and display layout
 
 ```text
 Battery + BMS
@@ -190,90 +191,91 @@ Battery + BMS
    TP5000
       │
       ▼
-  Booster → 5V  (обов'язково стабільні 5V для ESP32 WROVER E)
+  Booster → 5V  (a stable 5V supply is required for the ESP32 WROVER E)
       │
       ▼
     ESP32 WROVER E
       │  SPI + control pins
       ▼
   E-Paper driver
-  (DESPI-C02 або Universal Waveshare Driver HAT)
+  (DESPI-C02 or Universal Waveshare Driver HAT)
       │
       ▼
    E-Paper display
 ```
 
-### DESPI-C02 (або Waveshare Driver HAT) → ESP32 WROVER E
+### DESPI-C02 (or Waveshare Driver HAT) → ESP32 WROVER E
 
-Таблиця відповідає моєму підключенню. Кольори проводів наведені як особиста підказка для монтажу.
+This table matches my wiring. Wire colors are included as a personal assembly reference.
 
-| DESPI-C02 / E-Ink | ESP32 WROVER E | Колір проводу (якщо Waveshare Driver HAT) |
+| DESPI-C02 / E-Ink | ESP32 WROVER E | Wire color (for Waveshare Driver HAT, if used) |
 |---|---|---|
-| VCC | 3.3V | Червоний |
-| GND | PIN 1 (GND) | Чорний |
-| SDI | GPIO23 | Синій |
-| SCK | GPIO18 | Жовтий |
-| CS | GPIO5 | Помаранчевий |
-| D/C | GPIO27 | Зелений |
-| RES | GPIO26 | Білий |
-| BUSY | GPIO25 | Фіолетовий |
-| PWR | GPIO19 | Коричневий (цей контакт є тільки на Waveshare Driver HAT) |
+| VCC | 3.3V | Red |
+| GND | PIN 1 (GND) | Black |
+| SDI | GPIO23 | Blue |
+| SCK | GPIO18 | Yellow |
+| CS | GPIO5 | Orange |
+| D/C | GPIO27 | Green |
+| RES | GPIO26 | White |
+| BUSY | GPIO25 | Purple |
+| PWR | GPIO19 | Brown (this pin is available only on the Waveshare Driver HAT) |
 
-### Кнопки
+### Buttons
 
-- **Wake up:** GPIO0. Кнопка замикає GPIO0 на GND. Для підтягування можна використати зовнішній резистор 10 кОм між GPIO0 і 3.3V або `mode: INPUT_PULLUP` у ESPHome.
-- **Orientation:** GPIO13. Натискання перемикає список між `list_horizontal.txt` і `list_vertical.txt`.
-- **Спільний GND кнопок:** PIN 7 (GND) у моїй збірці (жовтий провід із чорною смугою).
+- **Wake up:** GPIO0. The button connects GPIO0 to GND. For pull-up, you can use an external 10 kΩ resistor between GPIO0 and 3.3V or `mode: INPUT_PULLUP` in ESPHome.
+- **Orientation:** GPIO13. Pressing it switches the list between `list_horizontal.txt` and `list_vertical.txt`.
+- **Shared button GND:** PIN 7 (GND) in my build (yellow wire with a black stripe).
 
-### Живлення ESP32 WROVER E
+### ESP32 WROVER E power
 
-У моєму підключенні:
+In my setup:
 
 - 5V — PIN 19;
 - GND — PIN 14 (GND).
 
-Перед підключенням перевір відповідність фізичних контактів саме своєї ESP32 WROVER E-плати та її роз'єму. Не подавай 5V на GPIO.
+Before connecting anything, verify the physical pinout of your specific ESP32 WROVER E board and connector. Do not apply 5V to a GPIO pin.
 
-### Габарити панелі з моїх вимірювань
+### Panel dimensions from my measurements
 
-Для панелі, яку я вимірював:
+For the panel I measured:
 
-- Габаритні розміри (Outline Dimensions): **170.2 × 111.2 мм**.
-- Розмір активної зони (Active Area): **163.24 × 97.94 мм**.
-- Товщина панелі: приблизно **1.0–1.25 мм**.
+- Outline dimensions: **170.2 × 111.2 mm**.
+- Active area: **163.24 × 97.94 mm**.
+- Panel thickness: approximately **1.0–1.25 mm**.
 
-Ці розміри не слід автоматично переносити на інші 7.5” панелі — звіряй їх із datasheet конкретної моделі.
+Do not automatically apply these dimensions to other 7.5” panels. Check the datasheet for the exact model you are using.
 
-## 6. Команди ESPHome у Docker та ручне прошивання
+## 6. ESPHome Docker Commands and Manual Flashing
 
-Команди нижче виконуються всередині середовища/контейнера ESPHome, де доступний CLI і YAML лежить за шляхом `/config/epaper-frame.yaml`.
+Run the commands below inside the ESPHome environment/container, where the CLI is available and the YAML file is located at `/config/epaper-frame.yaml`.
 
-Очистити попередні build-артефакти:
+Clean previous build artifacts:
 
 ```bash
 esphome clean /config/epaper-frame.yaml
 ```
 
-Скомпілювати:
+Compile:
 
 ```bash
 esphome compile /config/epaper-frame.yaml
 ```
 
-Завантажити прошивку на пристрій у мережі:
+Upload firmware to a device on the network:
 
 ```bash
 esphome upload /config/epaper-frame.yaml --device 192.168.1.123
 ```
 
-Або виконати компіляцію та завантаження однією командою:
+Or compile and upload in one command:
 
 ```bash
 esphome run /config/epaper-frame.yaml --device 192.168.1.123
 ```
 
-Для ручного завантаження через USB можна скористатися [ESPHome Web](https://web.esphome.io/). Потрібен браузер із підтримкою Web Serial та сумісний USB-кабель. Перше програмування треба робити через кабель і обирати файл прошивки firmware.factory.bin 
+For manual USB flashing, you can use [ESPHome Web](https://web.esphome.io/). You need a browser with Web Serial support and a compatible USB cable. The first flash must be performed over USB using the `firmware.factory.bin` file:
 
+```text
 <ESPHome config directory>/
 └── .esphome/
     └── build/
@@ -281,61 +283,62 @@ esphome run /config/epaper-frame.yaml --device 192.168.1.123
             └── .pioenvs/
                 └── epaper-frame/
                     └── firmware.factory.bin
+```
 
 ### Wi-Fi secrets
 
-У прикладі YAML Wi-Fi облікові дані винесені в `!secret`. Скопіюй `secrets.yaml.example` у `secrets.yaml` у своєму ESPHome config directory та заповни локальні значення. Файл `secrets.yaml` не додавай до GitHub.
+In the example YAML, Wi-Fi credentials are stored using `!secret`. Copy `secrets.yaml.example` to `secrets.yaml` in your local ESPHome config directory and fill in your local values. Do not add `secrets.yaml` to GitHub.
 
-## 7. PWA — встановлення на телефон
+## 7. PWA — Install on a Phone
 
-E-Paper Manager підтримує встановлення як Progressive Web App (PWA). Після публікації на HTTPS сайт можна додати на головний екран телефона та запускати в окремому вікні без звичайної адресної панелі браузера.
+E-Paper Manager supports installation as a Progressive Web App (PWA). Once the site is published over HTTPS, you can add it to your phone's home screen and launch it in a standalone window without the usual browser address bar.
 
 ### Android
 
-1. Відкрий опублікований сайт у Chrome.
-2. Відкрий меню Chrome (⋮) та вибери **«Встановити застосунок»** або **«Додати на головний екран»**.
-3. Підтверди встановлення. Іконка **E-Paper** з'явиться серед застосунків.
+1. Open the published site in Chrome.
+2. Open the Chrome menu (⋮) and select **“Install app”** or **“Add to Home screen”**.
+3. Confirm the installation. The **E-Paper** icon will appear among your apps.
 
-### iPhone та iPad
+### iPhone and iPad
 
-1. Відкрий сайт у **Safari**. Встановлення через інші iOS-браузери може бути недоступним.
-2. Натисни **«Поділитися»**.
-3. Вибери **«На Початковий екран»** / **Add to Home Screen**.
-4. Увімкни **«Відкривати як вебзастосунок»** / **Open as Web App**, якщо цей перемикач доступний.
-5. За потреби зміни назву та натисни **«Додати»**.
+1. Open the site in **Safari**. Installation may not be available in other iOS browsers.
+2. Tap **Share**.
+3. Select **Add to Home Screen**.
+4. Enable **Open as Web App**, if this option is available.
+5. Change the name if needed and tap **Add**.
 
-Встановлення виконується стандартними засобами браузера; окремої кнопки встановлення в інтерфейсі E-Paper Manager немає.
+Installation uses the browser's standard features; E-Paper Manager does not have a separate install button in its interface.
 
-### Що працює офлайн
+### Offline functionality
 
-Service Worker кешує статичну оболонку застосунку: HTML, CSS, JavaScript, manifest та іконки. `config.js` завантажується за мережевою стратегією з актуального локального файла, оскільки він містить Dropbox App Key. Тому інтерфейс може відкритися без інтернету, але налаштування Dropbox потребують доступу до мережі.
+The Service Worker caches the static application shell: HTML, CSS, JavaScript, the manifest, and icons. `config.js` is loaded using the network strategy from its current local file because it contains the Dropbox App Key. This means the interface can open without an internet connection, but Dropbox configuration requires network access.
 
-Dropbox API, авторизація, завантаження/видалення фотографій, синхронізація бібліотеки та публічні файли Dropbox потребують інтернету. Відповіді Dropbox, OAuth callback URL, токени, конфігурація користувача та фотографії **не кешуються** Service Worker.
+The Dropbox API, authorization, photo uploads/deletions, library synchronization, and public Dropbox files require an internet connection. Dropbox responses, OAuth callback URLs, tokens, user configuration, and photos are **not cached** by the Service Worker.
 
-### Оновлення застосунку
+### App updates
 
-Під час запуску браузер перевіряє наявність нової версії Service Worker. Якщо оновлення готове, E-Paper Manager показує повідомлення **«Доступна нова версія»**. Натисни **«Оновити»**, щоб активувати її та перезавантажити застосунок. Якщо відкласти оновлення, поточна відкрита сесія продовжить працювати зі старою версією.
+When the app starts, the browser checks for a new Service Worker version. If an update is ready, E-Paper Manager displays an **“An update is available”** message. Click **“Update”** to activate it and reload the app. If you postpone the update, the currently open session continues to use the previous version.
 
-У разі випуску нової версії статичних файлів потрібно збільшити версію кешу `CACHE_NAME` у `sw.js` (наприклад, `epaper-manager-shell-v2`). Це змушує браузер створити новий кеш, а старий видаляється після активації оновлення.
+When releasing a new version of the static files, increase the cache version in `CACHE_NAME` in `sw.js` (for example, `epaper-manager-shell-v2`). This makes the browser create a new cache, and the old cache is deleted after the update is activated.
 
-### PWA-файли
+### PWA files
 
-- `manifest.webmanifest` — назва, коротка назва, іконки, кольори та standalone-режим.
-- `sw.js` — кешування статичної оболонки та контрольоване оновлення.
-- `icons/` — іконки 192×192, 512×512, maskable, Apple Touch Icon та favicon.
+- `manifest.webmanifest` — app name, short name, icons, colors, and standalone mode.
+- `sw.js` — static shell caching and controlled updates.
+- `icons/` — 192×192 and 512×512 icons, maskable icons, Apple Touch Icon, and favicon.
 
-PWA не потребує окремого сервера або зміни Dropbox OAuth PKCE. Для встановлення сайт має бути доступний через HTTPS (GitHub Pages це забезпечує).
+PWA does not require a separate server or changes to Dropbox OAuth PKCE. The site must be available over HTTPS to be installed (GitHub Pages provides this).
 
-### Локальна розробка
+### Local development
 
-На `localhost` Service Worker навмисно не використовується: це дозволяє тестувати Dropbox OAuth без втручання PWA-кешу в перехід на Redirect URI. Якщо раніше для цього localhost уже був зареєстрований Service Worker, застосунок автоматично скасує його реєстрацію, видалить лише кеші з префіксом `epaper-manager-shell-` і один раз перезавантажить сторінку. На GitHub Pages Service Worker реєструється у звичайному режимі.
+The Service Worker is intentionally disabled on `localhost`. This allows Dropbox OAuth testing without the PWA cache interfering with redirects to the Redirect URI. If a Service Worker was previously registered for this app on localhost, the app automatically unregisters it, deletes only caches with the `epaper-manager-shell-` prefix, and reloads the page once. On GitHub Pages, the Service Worker is registered normally.
 
-## 8. Безпека та обмеження
+## 8. Security and Limitations
 
-- App Key — публічний ідентифікатор застосунку; його можна зберігати в `config.js` у відкритому GitHub-репозиторії.
-- App Secret, OAuth-токени та паролі користувачів не повинні потрапляти в репозиторій.
-- OAuth PKCE використовується без App Secret у браузері. Токен поточної сесії зберігається у `sessionStorage`.
-- Сам сайт має доступ тільки до App Folder Dropbox-акаунта, який авторизувався.
-- PNG, `config.json` та файли списків мають shared links із доступом без OAuth. Будь-хто, хто має відповідне посилання, може отримати доступ до файлу. Для роботи ESPHome посилання мають дозволяти анонімне завантаження
-- Фотографії обробляються локально в браузері; оригінал не передається сторонньому сервісу обробки.
-- Перед використанням із реальними рамками потрібно перевірити OAuth, Dropbox API, сумісність конкретної панелі та ESPHome YAML у власному середовищі.
+- The App Key is a public application identifier and can be stored in `config.js` in a public GitHub repository.
+- The App Secret, OAuth tokens, and user passwords must never be committed to the repository.
+- OAuth PKCE is used without an App Secret in the browser. The current session token is stored in `sessionStorage`.
+- The site can access only the App Folder of the Dropbox account that authorized it.
+- PNG files, `config.json`, and list files use shared links that are readable without OAuth. Anyone with the corresponding link can access the file. ESPHome requires these links to allow anonymous downloads.
+- Photos are processed locally in the browser; the originals are not sent to a third-party processing service.
+- Before using the app with real frames, test OAuth, the Dropbox API, compatibility with the specific panel, and the ESPHome YAML in your own environment.

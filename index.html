@@ -22,13 +22,19 @@
       <span class="brand-mark">EP</span>
       <span><strong>E-Paper</strong><small>PHOTO FRAME MANAGER</small></span>
     </a>
-    <div class="account-area">
+    <div class="topbar-actions">
+      <div class="language-switch" role="group" aria-label="Мова інтерфейсу" title="Мова інтерфейсу">
+        <button class="language-option is-active" type="button" data-language="uk" aria-pressed="true">UA</button>
+        <button class="language-option" type="button" data-language="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="account-area">
       <div id="accountBadge" class="account-badge hidden">
         <span class="status-dot"></span>
         <span id="accountEmail">Dropbox не підключено</span>
       </div>
       <button id="profileSettingsButton" class="button button-secondary hidden" type="button" aria-expanded="false" aria-controls="profileSettingsArea">Профіль дисплея</button>
       <button id="logoutButton" class="button button-quiet hidden" type="button">Вийти</button>
+      </div>
     </div>
   </header>
 
@@ -221,7 +227,7 @@
       </dialog>
 
       <div id="statusMessage" class="status-message hidden" role="status"></div>
-      <footer class="app-footer"><span>EPAPER MANAGER · PROTOTYPE</span><span>Обробка зображень відбувається локально у браузері</span></footer>
+      <footer class="app-footer"><span>EPAPER MANAGER</span><span>Обробка зображень відбувається локально у браузері</span></footer>
     </section>
   </main>
 <div id="pwaUpdateBanner" class="pwa-update-banner hidden" role="status" aria-live="polite">
