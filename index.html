@@ -23,17 +23,26 @@
       <span><strong>E-Paper</strong><small>PHOTO FRAME MANAGER</small></span>
     </a>
     <div class="topbar-actions">
-      <div class="language-switch" role="group" aria-label="Мова інтерфейсу" title="Мова інтерфейсу">
-        <button class="language-option is-active" type="button" data-language="uk" aria-pressed="true">UA</button>
-        <button class="language-option" type="button" data-language="en" aria-pressed="false">EN</button>
-      </div>
-      <div class="account-area">
       <div id="accountBadge" class="account-badge hidden">
         <span class="status-dot"></span>
         <span id="accountEmail">Dropbox не підключено</span>
       </div>
-      <button id="profileSettingsButton" class="button button-secondary hidden" type="button" aria-expanded="false" aria-controls="profileSettingsArea">Профіль дисплея</button>
-      <button id="logoutButton" class="button button-quiet hidden" type="button">Вийти</button>
+      <div class="account-area">
+        <button id="accountMenuButton" class="account-menu-trigger hidden" type="button" aria-label="Меню облікового запису" title="Меню облікового запису" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
+        </button>
+        <div id="accountMenu" class="account-menu hidden" role="group" aria-label="Меню облікового запису">
+          <button id="profileSettingsButton" class="account-menu-item hidden" type="button" aria-controls="profileSettingsArea">Профіль</button>
+          <button id="logoutButton" class="account-menu-item hidden" type="button">Вийти</button>
+          <div id="accountMenuDivider" class="account-menu-divider hidden" aria-hidden="true"></div>
+          <div class="account-menu-language">
+            <span class="account-menu-language-label">Мова інтерфейсу</span>
+            <div class="language-switch" role="group" aria-label="Мова інтерфейсу" title="Мова інтерфейсу">
+              <button class="language-option is-active" type="button" data-language="uk" aria-pressed="true">UA</button>
+              <button class="language-option" type="button" data-language="en" aria-pressed="false">EN</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -72,12 +81,13 @@
         <button id="retryBootstrapButton" class="button button-secondary hidden" type="button">Спробувати ще раз</button>
       </div>
 
-      <div class="welcome-row">
-        <div><div class="eyebrow">PHOTO LIBRARY</div><h1>Керування фотографіями</h1><p>Обробляй зображення та надсилай їх безпосередньо у свою папку Dropbox.</p></div>
-        <button id="refreshButton" class="button button-secondary" type="button"><span class="refresh-icon">↻</span> Оновити бібліотеку</button>
-      </div>
-
       <div id="profileSettingsArea" class="profile-settings-area hidden">
+        <div class="profile-page-actions">
+          <button id="profileBackButton" class="button button-secondary profile-back-button hidden" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7"></path></svg>
+            <span>Назад</span>
+          </button>
+        </div>
         <div id="profileSetupIntro" class="profile-setup-intro hidden">
           <strong>Початкове налаштування фоторамки</strong>
           <span>Обери дисплей один раз. Профіль і посилання для ESPHome збережуться у твоєму Dropbox.</span>
@@ -116,8 +126,19 @@
       </section>
       </div>
 
+      <nav id="workspaceNavigation" class="workspace-navigation hidden" aria-label="Навігація робочої області">
+        <button class="workspace-nav-button is-active" data-workspace="editor" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13ZM7 8h10M7 12h10M7 16h6"/></svg>
+          <span>Редактор</span>
+        </button>
+        <button class="workspace-nav-button" data-workspace="library" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8a1.5 1.5 0 0 1 1.5-1.5ZM3 9l5-5h8l5 5M8 14l2.5 2.5L14 13l3 3"/></svg>
+          <span>Бібліотека</span>
+        </button>
+      </nav>
+
       <div class="workspace-grid">
-        <section class="panel upload-panel">
+        <section id="editorWorkspacePanel" class="panel upload-panel workspace-panel">
           <div class="panel-heading"><div><span class="step-label">01 / UPLOAD</span><h2>Додати фото</h2></div><span class="heading-icon">＋</span></div>
           <div class="orientation-control">
             <span class="control-label">Орієнтація рамки</span>
@@ -136,7 +157,16 @@
           </label>
 
           <div id="editor" class="editor hidden">
-            <div class="editor-topline"><div><span class="step-label">02 / CROP</span><h3 id="editorTitle">Кадрування</h3></div><button id="cancelPhotoButton" class="text-button" type="button">Скасувати</button></div>
+            <div class="editor-topline">
+              <div><span class="step-label">02 / CROP</span><h3 id="editorTitle">Кадрування</h3></div>
+              <div class="editor-topline-actions">
+                <div class="photo-rotate-controls" role="group" aria-label="Поворот фото">
+                  <button id="rotatePhotoLeftButton" class="photo-rotate-button" type="button" aria-label="Повернути фото вліво на 90°" title="Повернути фото вліво на 90°">↶</button>
+                  <button id="rotatePhotoRightButton" class="photo-rotate-button" type="button" aria-label="Повернути фото вправо на 90°" title="Повернути фото вправо на 90°">↷</button>
+                </div>
+                <button id="cancelPhotoButton" class="text-button" type="button">Скасувати</button>
+              </div>
+            </div>
             <div class="crop-stage"><canvas id="cropCanvas" aria-label="Попередній перегляд кадрування"></canvas><div class="crop-hint">Перетягни фото · два пальці — масштабування</div></div>
             <details class="editor-settings">
               <summary>
@@ -146,13 +176,13 @@
                 </span>
               </summary>
               <div class="editor-settings-content">
-                <div class="zoom-row"><label for="zoomSlider">Масштаб</label><input id="zoomSlider" type="range" min="1" max="3" step="0.01" value="1"><span id="zoomValue">100%</span></div>
+                <div class="zoom-row zoom-row-with-reset"><label for="zoomSlider">Масштаб</label><input id="zoomSlider" type="range" min="1" max="3" step="0.01" value="1"><span id="zoomValue">100%</span><button id="resetZoomButton" class="slider-reset-button" type="button" aria-label="Скинути масштаб до 100%" title="Скинути масштаб до 100%"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5"></path></svg></button></div>
                 <div class="threshold-control">
-                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="5" value="120"><span id="thresholdValue">120</span><button id="resetThresholdButton" class="slider-reset-button" type="button" aria-label="Скинути поріг до значення за замовчуванням">Скинути</button></div>
+                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="thresholdSlider">Поріг</label><input id="thresholdSlider" type="range" min="80" max="200" step="5" value="120"><span id="thresholdValue">120</span><button id="resetThresholdButton" class="slider-reset-button" type="button" aria-label="Скинути поріг до значення за замовчуванням" title="Скинути поріг до значення за замовчуванням"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5"></path></svg></button></div>
                   <div class="slider-hints"><span>Темніше</span><span>Світліше</span></div>
                 </div>
                 <div class="threshold-control shadow-control">
-                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="shadowSlider">Тіні</label><input id="shadowSlider" type="range" min="0" max="50" step="5" value="40"><span id="shadowValue">40%</span><button id="resetShadowButton" class="slider-reset-button" type="button" aria-label="Скинути тіні до значення за замовчуванням">Скинути</button></div>
+                  <div class="zoom-row threshold-row threshold-row-with-reset"><label for="shadowSlider">Тіні</label><input id="shadowSlider" type="range" min="0" max="50" step="5" value="40"><span id="shadowValue">40%</span><button id="resetShadowButton" class="slider-reset-button" type="button" aria-label="Скинути тіні до значення за замовчуванням" title="Скинути тіні до значення за замовчуванням"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5"></path></svg></button></div>
                   <div class="slider-hints"><span>Без змін</span><span>Менше зернистості</span></div>
                   <p class="shadow-help">Затемнює темні ділянки перед Atkinson, не змінюючи світлі тони.</p>
                 </div>
@@ -172,16 +202,16 @@
           </div>
         </section>
 
-        <section class="panel library-panel">
+        <section id="libraryWorkspacePanel" class="panel library-panel workspace-panel mobile-section-hidden">
           <div class="panel-heading"><div><span class="step-label">04 / LIBRARY</span><h2>Моя бібліотека</h2></div><span class="heading-icon">▤</span></div>
-          <div class="library-tabs" role="tablist" aria-label="Папки фотографій">
-            <button class="library-tab active" data-library="landscape" type="button" role="tab"><span class="orientation-icon landscape-icon"></span> Landscape <b id="landscapeCount">0</b></button>
-            <button class="library-tab" data-library="portrait" type="button" role="tab"><span class="orientation-icon portrait-icon"></span> Portrait <b id="portraitCount">0</b></button>
+          <div class="library-tabs segmented" role="tablist" aria-label="Папки фотографій">
+            <button class="orientation-button library-tab active" data-library="landscape" type="button" role="tab" aria-selected="true"><span class="orientation-icon landscape-icon"></span> Альбомна <b id="landscapeCount">0</b></button>
+            <button class="orientation-button library-tab" data-library="portrait" type="button" role="tab" aria-selected="false"><span class="orientation-icon portrait-icon"></span> Портретна <b id="portraitCount">0</b></button>
           </div>
           <div id="libraryLoading" class="library-empty"><span class="loader"></span><strong>Завантаження бібліотеки…</strong><small>Синхронізуємо файли з Dropbox</small></div>
           <div id="photoGrid" class="photo-grid hidden"></div>
           <div id="libraryEmpty" class="library-empty hidden"><div class="empty-icon">▧</div><strong>Тут поки немає фотографій</strong><small>Додай перше фото — воно з’явиться тут після обробки.</small></div>
-          <div class="library-footer"><span id="libraryPath">Dropbox / Apps / E-Paper Manager</span><button id="rebuildListButton" class="text-button" type="button">Оновити списки</button></div>
+          <div class="library-footer"><span id="libraryPath">Dropbox / Apps / E-Paper Manager</span></div>
         </section>
       </div>
 

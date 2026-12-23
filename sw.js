@@ -5,7 +5,7 @@
  * Dropbox API responses, OAuth callback URLs, tokens and user photos are never cached.
  */
 const CACHE_PREFIX = "epaper-manager-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_ASSETS = [
   "./",
   "./index.html",

@@ -34,19 +34,21 @@
   const els = {
     loginView: $("loginView"), appView: $("appView"), loginButton: $("loginButton"), logoutButton: $("logoutButton"),
     accountBadge: $("accountBadge"), accountEmail: $("accountEmail"), configWarning: $("configWarning"), loginMessage: $("loginMessage"),
-    profileSettingsButton: $("profileSettingsButton"), profileSettingsArea: $("profileSettingsArea"), profileSetupIntro: $("profileSetupIntro"),
+    accountMenuButton: $("accountMenuButton"), accountMenu: $("accountMenu"), accountMenuDivider: $("accountMenuDivider"), profileSettingsButton: $("profileSettingsButton"), profileBackButton: $("profileBackButton"), profileSettingsArea: $("profileSettingsArea"), profileSetupIntro: $("profileSetupIntro"),
     appLoadingPanel: $("appLoadingPanel"), appLoadingTitle: $("appLoadingTitle"), appLoadingDescription: $("appLoadingDescription"), retryBootstrapButton: $("retryBootstrapButton"),
-    welcomeRow: document.querySelector(".welcome-row"), workspaceGrid: document.querySelector(".workspace-grid"), appFooter: document.querySelector(".app-footer"),
+    workspaceGrid: document.querySelector(".workspace-grid"), workspaceNavigation: $("workspaceNavigation"),
+    editorWorkspacePanel: $("editorWorkspacePanel"), libraryWorkspacePanel: $("libraryWorkspacePanel"), appFooter: document.querySelector(".app-footer"),
+    rotatePhotoLeftButton: $("rotatePhotoLeftButton"), rotatePhotoRightButton: $("rotatePhotoRightButton"),
     photoInput: $("photoInput"), dropZone: $("dropZone"), editor: $("editor"), editorTitle: $("editorTitle"),
-    cropCanvas: $("cropCanvas"), zoomSlider: $("zoomSlider"), zoomValue: $("zoomValue"), thresholdSlider: $("thresholdSlider"), thresholdValue: $("thresholdValue"), resetThresholdButton: $("resetThresholdButton"), shadowSlider: $("shadowSlider"), shadowValue: $("shadowValue"), resetShadowButton: $("resetShadowButton"), targetDimensions: $("targetDimensions"), targetPaletteNote: $("targetPaletteNote"),
+    cropCanvas: $("cropCanvas"), zoomSlider: $("zoomSlider"), zoomValue: $("zoomValue"), resetZoomButton: $("resetZoomButton"), thresholdSlider: $("thresholdSlider"), thresholdValue: $("thresholdValue"), resetThresholdButton: $("resetThresholdButton"), shadowSlider: $("shadowSlider"), shadowValue: $("shadowValue"), resetShadowButton: $("resetShadowButton"), targetDimensions: $("targetDimensions"), targetPaletteNote: $("targetPaletteNote"),
     displayProfile: $("displayProfile"), customProfileFields: $("customProfileFields"), customWidth: $("customWidth"), customHeight: $("customHeight"), customPalette: $("customPalette"), profileSummary: $("profileSummary"), saveDisplayProfile: $("saveDisplayProfile"), paletteRow: $("paletteRow"),
     configJsonUrl: $("configJsonUrl"), copyConfigUrl: $("copyConfigUrl"),
     processedPanel: $("processedPanel"), resultCanvas: $("resultCanvas"), processButton: $("processButton"),
     saveButton: $("saveButton"), cancelPhotoButton: $("cancelPhotoButton"), editAgainButton: $("editAgainButton"),
-    startOverButton: $("startOverButton"), refreshButton: $("refreshButton"), photoGrid: $("photoGrid"),
+    startOverButton: $("startOverButton"), photoGrid: $("photoGrid"),
     libraryLoading: $("libraryLoading"), libraryEmpty: $("libraryEmpty"), landscapeCount: $("landscapeCount"),
     portraitCount: $("portraitCount"), landscapeListUrl: $("landscapeListUrl"), portraitListUrl: $("portraitListUrl"),
-    rebuildListButton: $("rebuildListButton"), statusMessage: $("statusMessage"),
+    statusMessage: $("statusMessage"),
     photoPreviewDialog: $("photoPreviewDialog"), photoPreviewImage: $("photoPreviewImage"),
     photoPreviewName: $("photoPreviewName"), photoPreviewDate: $("photoPreviewDate"),
     photoPreviewError: $("photoPreviewError"), closePhotoPreviewButton: $("closePhotoPreviewButton"),
@@ -79,6 +81,7 @@
     "Мова інтерфейсу": "Interface language",
     "Dropbox не підключено": "Dropbox not connected",
     "Профіль дисплея": "Display profile",
+    "Меню облікового запису": "Account menu",
     "Вийти": "Sign out",
     "Твоя фоторамка.": "Your photo frame.",
     "Твій Dropbox.": "Your Dropbox.",
@@ -90,7 +93,6 @@
     "Спробувати ще раз": "Try again",
     "Керування фотографіями": "Photo management",
     "Обробляй зображення та надсилай їх безпосередньо у свою папку Dropbox.": "Prepare images and send them directly to your Dropbox folder.",
-    "Оновити бібліотеку": "Refresh library",
     "Початкове налаштування фоторамки": "Initial frame setup",
     "Обери дисплей один раз. Профіль і посилання для ESPHome збережуться у твоєму Dropbox.": "Choose your display once. The profile and ESPHome link will be saved in your Dropbox.",
     "Дисплей цієї фоторамки": "This frame's display",
@@ -120,6 +122,12 @@
     "на пристрої": "on your device",
     "JPG, PNG або WebP · одне фото за раз. Спочатку збережи профіль дисплея.": "JPG, PNG, or WebP · one photo at a time. Save the display profile first.",
     "Кадрування": "Crop",
+    "Редактор": "Editor",
+    "Бібліотека": "Library",
+    "Навігація робочої області": "Workspace navigation",
+    "Поворот фото": "Photo rotation",
+    "Повернути фото вліво на 90°": "Rotate photo left by 90°",
+    "Повернути фото вправо на 90°": "Rotate photo right by 90°",
     "Скасувати": "Cancel",
     "Перетягни фото · два пальці — масштабування": "Drag the photo · use two fingers to zoom",
     "Налаштування фото": "Photo settings",
@@ -146,7 +154,6 @@
     "Тут поки немає фотографій": "No photos here yet",
     "Додай перше фото — воно з’явиться тут після обробки.": "Add your first photo. It will appear here after processing.",
     "Dropbox / Apps / E-Paper Manager": "Dropbox / Apps / E-Paper Manager",
-    "Оновити списки": "Refresh lists",
     "Перегляд фотографії": "Photo preview",
     "Закрити перегляд": "Close preview",
     "Попереднє фото": "Previous photo",
@@ -169,8 +176,9 @@
     "Профіль збережено у Dropbox.": "Profile saved to Dropbox.",
     "Закрити": "Close",
     "Профіль": "Profile",
-    "Повернутися до бібліотеки": "Return to library",
+    "Назад": "Back",
     "Відкрити налаштування профілю дисплея": "Open display profile settings",
+    "Скинути масштаб до 100%": "Reset zoom to 100%",
     "config.json містить некоректний профіль дисплея.": "config.json contains an invalid display profile.",
     "Не вдалося завантажити дані Dropbox": "Could not load Dropbox data",
     "Перевір підключення та спробуй ще раз.": "Check your connection and try again.",
@@ -383,10 +391,12 @@
     // UI is driven by one explicit mode to avoid showing workspace content
     // before Dropbox has finished loading the account profile and library.
     viewMode: "loading",
+    workspaceSection: "editor",
     currentOrientation: "landscape",
     libraryOrientation: "landscape",
     sourceFile: null,
     sourceImage: null,
+    sourceRotation: 0,
     threshold: 120,
     shadowStrength: 40,
     sourceObjectUrl: null,
@@ -463,6 +473,15 @@
   function resetShadowToDefault() {
     state.shadowStrength = getProcessingDefaults().shadowStrength;
     syncProcessingControls();
+  }
+
+  function resetZoomToDefault() {
+    if (!state.sourceImage) {
+      state.zoom = 1;
+      syncZoomControl();
+      return;
+    }
+    setZoomAt(1, els.cropCanvas.width / 2, els.cropCanvas.height / 2);
   }
 
   function cropDimensions(orientation = state.currentOrientation) {
@@ -545,6 +564,12 @@
     els.statusMessage.classList.add("hidden");
   }
 
+  function setAccountMenuOpen(open) {
+    const shouldOpen = Boolean(open) && !els.accountMenuButton.classList.contains("hidden");
+    els.accountMenu.classList.toggle("hidden", !shouldOpen);
+    els.accountMenuButton.setAttribute("aria-expanded", String(shouldOpen));
+  }
+
   function updateViewUI() {
     const loggedIn = Boolean(state.accessToken);
     const isLoading = state.viewMode === "loading";
@@ -554,18 +579,50 @@
     const showProfileSettings = isSetup || isProfile;
 
     els.appLoadingPanel.classList.toggle("hidden", !isLoading);
-    els.welcomeRow.classList.toggle("hidden", !isWorkspace);
     els.profileSettingsArea.classList.toggle("hidden", !showProfileSettings);
     els.workspaceGrid.classList.toggle("hidden", !isWorkspace);
+    els.workspaceNavigation.classList.toggle("hidden", !isWorkspace);
     els.appFooter.classList.toggle("hidden", !isWorkspace);
+    updateWorkspaceSection();
 
-    // The profile shortcut is available only after a profile has been saved.
-    // During first-time setup the user must save the profile before entering the workspace.
-    els.profileSettingsButton.classList.toggle("hidden", !loggedIn || !state.display || !(isWorkspace || isProfile));
-    els.profileSettingsButton.setAttribute("aria-expanded", String(isProfile));
-    els.profileSettingsButton.textContent = isProfile ? "Закрити" : "Профіль";
-    els.profileSettingsButton.title = isProfile ? "Повернутися до бібліотеки" : "Відкрити налаштування профілю дисплея";
+    // Keep the account menu available even when signed out so the language can be changed.
+    // The profile action is available only after a display profile has been saved.
+    els.accountMenuButton.classList.remove("hidden");
+    els.accountMenuDivider.classList.toggle("hidden", !loggedIn);
+    els.profileSettingsButton.classList.toggle("hidden", !loggedIn || !state.display || !isWorkspace);
+    els.profileSettingsButton.textContent = "Профіль";
+    els.profileSettingsButton.title = "Відкрити налаштування профілю дисплея";
+    els.profileBackButton.classList.toggle("hidden", !isProfile);
+    els.logoutButton.classList.toggle("hidden", !loggedIn);
+    if (!loggedIn) setAccountMenuOpen(false);
     els.profileSetupIntro.classList.toggle("hidden", !isSetup);
+  }
+
+  function updateLibraryTabSelection() {
+    document.querySelectorAll(".library-tab").forEach(button => {
+      const active = button.dataset.library === state.libraryOrientation;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  }
+
+  function updateWorkspaceSection() {
+    const isMobileLayout = window.matchMedia("(max-width: 760px)").matches;
+    els.editorWorkspacePanel.classList.toggle("mobile-section-hidden", isMobileLayout && state.workspaceSection !== "editor");
+    els.libraryWorkspacePanel.classList.toggle("mobile-section-hidden", isMobileLayout && state.workspaceSection !== "library");
+    document.querySelectorAll(".workspace-nav-button").forEach(button => {
+      const active = button.dataset.workspace === state.workspaceSection;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    updateLibraryTabSelection();
+  }
+
+  function setWorkspaceSection(section) {
+    if (section !== "editor" && section !== "library") return;
+    state.workspaceSection = section;
+    updateWorkspaceSection();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function setViewMode(mode) {
@@ -593,9 +650,14 @@
   function showLogin(message = "") {
     els.appView.classList.add("hidden");
     els.loginView.classList.remove("hidden");
-    els.accountBadge.classList.add("hidden");
-    els.logoutButton.classList.add("hidden");
     setViewMode("loading");
+    els.accountBadge.classList.add("hidden");
+    // The menu remains available while signed out because it contains the language selector.
+    els.accountMenuButton.classList.remove("hidden");
+    els.accountMenuDivider.classList.add("hidden");
+    setAccountMenuOpen(false);
+    els.logoutButton.classList.add("hidden");
+    els.profileSettingsButton.classList.add("hidden");
     if (message) {
       els.loginMessage.textContent = message;
       els.loginMessage.classList.remove("hidden");
@@ -608,7 +670,6 @@
     els.loginView.classList.add("hidden");
     els.appView.classList.remove("hidden");
     els.accountBadge.classList.toggle("hidden", !state.account);
-    els.logoutButton.classList.toggle("hidden", !state.accessToken);
     updateViewUI();
   }
 
@@ -1144,26 +1205,24 @@
   function fitPhotoPreviewImage(photo) {
     const image = els.photoPreviewImage;
     const stage = els.photoPreviewStage;
-    if (!photo || photo.orientation !== "portrait") {
-      image.style.maxWidth = "";
-      image.style.maxHeight = "";
-      return;
-    }
+    if (!photo || !image.naturalWidth || !image.naturalHeight) return;
 
-    // Portrait photos are stored landscape after the required 90° left turn
-    // for the e-paper panel. Rotate them right only for on-screen viewing.
     const stageStyle = window.getComputedStyle(stage);
-    const availableWidth = stage.clientWidth
+    const availableWidth = Math.max(1, stage.clientWidth
       - parseFloat(stageStyle.paddingLeft || 0)
-      - parseFloat(stageStyle.paddingRight || 0);
-    const availableHeight = stage.clientHeight
+      - parseFloat(stageStyle.paddingRight || 0));
+    const availableHeight = Math.max(1, stage.clientHeight
       - parseFloat(stageStyle.paddingTop || 0)
-      - parseFloat(stageStyle.paddingBottom || 0);
+      - parseFloat(stageStyle.paddingBottom || 0));
 
-    // The image's unrotated width must fit the stage height and its unrotated
-    // height must fit the stage width; after rotation these dimensions swap.
-    image.style.maxWidth = `${Math.max(100, availableHeight)}px`;
-    image.style.maxHeight = `${Math.max(100, availableWidth)}px`;
+    // Portrait files are stored landscape for the e-paper panel. Fit the
+    // post-rotation bounds, then size the unrotated image explicitly. This
+    // avoids mobile browsers clipping a CSS-rotated image using its old box.
+    const visualWidth = photo.orientation === "portrait" ? image.naturalHeight : image.naturalWidth;
+    const visualHeight = photo.orientation === "portrait" ? image.naturalWidth : image.naturalHeight;
+    const scale = Math.min(availableWidth / visualWidth, availableHeight / visualHeight);
+    image.style.width = `${Math.max(1, image.naturalWidth * scale)}px`;
+    image.style.height = `${Math.max(1, image.naturalHeight * scale)}px`;
   }
 
   function renderPhotoPreview() {
@@ -1176,14 +1235,14 @@
     els.photoPreviewError.classList.add("hidden");
     els.photoPreviewImage.classList.remove("hidden");
     els.photoPreviewImage.classList.toggle("is-rotated", isPortrait);
-    els.photoPreviewImage.style.maxWidth = "";
-    els.photoPreviewImage.style.maxHeight = "";
+    els.photoPreviewImage.style.width = "";
+    els.photoPreviewImage.style.height = "";
     els.photoPreviewImage.alt = photo.name || "Перегляд фотографії";
     els.photoPreviewImage.onerror = () => {
       els.photoPreviewImage.classList.add("hidden");
       els.photoPreviewError.classList.remove("hidden");
     };
-    els.photoPreviewImage.onload = () => fitPhotoPreviewImage(photo);
+    els.photoPreviewImage.onload = () => requestAnimationFrame(() => fitPhotoPreviewImage(photo));
     els.photoPreviewImage.src = rawImageUrl(photo.sharedUrl);
 
     els.previousPhotoButton.disabled = state.previewIndex <= 0;
@@ -1262,12 +1321,16 @@
       const copy = document.createElement("button");
       copy.className = "photo-action";
       copy.type = "button";
-      copy.textContent = "Копіювати URL";
+      copy.setAttribute("aria-label", "Копіювати URL");
+      copy.title = "Копіювати URL";
+      copy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>';
       copy.addEventListener("click", () => copyText(directDownloadUrl(photo.sharedUrl), "Посилання на фото скопійовано."));
       const remove = document.createElement("button");
       remove.className = "photo-action danger";
       remove.type = "button";
-      remove.textContent = "Видалити";
+      remove.setAttribute("aria-label", "Видалити");
+      remove.title = "Видалити";
+      remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"></path></svg>';
       remove.addEventListener("click", () => requestDeletePhoto(photo.path));
       actions.append(copy, remove);
       info.append(name, date, actions);
@@ -1283,11 +1346,7 @@
       els.libraryEmpty.querySelector("strong").textContent = "Тут поки немає фотографій";
       els.libraryEmpty.querySelector("small").textContent = "Додай перше фото — воно з’явиться тут після обробки.";
     }
-    document.querySelectorAll(".library-tab").forEach(button => {
-      const active = button.dataset.library === state.libraryOrientation;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", String(active));
-    });
+    updateLibraryTabSelection();
   }
 
   function formatDate(value) {
@@ -1360,7 +1419,7 @@
 
   function setOrientation(orientation) {
     state.currentOrientation = orientation;
-    document.querySelectorAll(".orientation-button").forEach(button => button.classList.toggle("active", button.dataset.orientation === orientation));
+    document.querySelectorAll(".orientation-button[data-orientation]").forEach(button => button.classList.toggle("active", button.dataset.orientation === orientation));
     const display = currentDisplay();
     els.targetDimensions.textContent = display ? `${display.width} × ${display.height} px` : "Оберіть дисплей";
     els.targetPaletteNote.textContent = display ? `PNG · Atkinson · ${display.palette}` : "PNG · Atkinson";
@@ -1375,16 +1434,25 @@
     renderLibrary();
   }
 
+  function getRotatedSourceDimensions() {
+    if (!state.sourceImage) return { width: 0, height: 0 };
+    const swapsDimensions = Math.abs(state.sourceRotation % 180) === 90;
+    return swapsDimensions
+      ? { width: state.sourceImage.naturalHeight, height: state.sourceImage.naturalWidth }
+      : { width: state.sourceImage.naturalWidth, height: state.sourceImage.naturalHeight };
+  }
+
   function resetCropGeometry() {
     if (!state.sourceImage) return;
     const size = cropDimensions();
     const canvas = els.cropCanvas;
+    const sourceSize = getRotatedSourceDimensions();
     canvas.width = size.width;
     canvas.height = size.height;
-    state.baseScale = Math.max(canvas.width / state.sourceImage.naturalWidth, canvas.height / state.sourceImage.naturalHeight);
+    state.baseScale = Math.max(canvas.width / sourceSize.width, canvas.height / sourceSize.height);
     state.drawScale = state.baseScale * state.zoom;
-    state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
-    state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+    state.drawingWidth = sourceSize.width * state.drawScale;
+    state.drawingHeight = sourceSize.height * state.drawScale;
     state.offsetX = (canvas.width - state.drawingWidth) / 2;
     state.offsetY = (canvas.height - state.drawingHeight) / 2;
     clampCropOffset();
@@ -1405,7 +1473,23 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(state.sourceImage, state.offsetX, state.offsetY, state.drawingWidth, state.drawingHeight);
+
+    const centerX = state.offsetX + state.drawingWidth / 2;
+    const centerY = state.offsetY + state.drawingHeight / 2;
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(state.sourceRotation * Math.PI / 180);
+    ctx.scale(state.drawScale, state.drawScale);
+    ctx.drawImage(state.sourceImage, -state.sourceImage.naturalWidth / 2, -state.sourceImage.naturalHeight / 2);
+    ctx.restore();
+  }
+
+  function rotateSourcePhoto(direction) {
+    if (!state.sourceImage) return;
+    state.sourceRotation = (state.sourceRotation + direction + 360) % 360;
+    state.zoom = 1;
+    resetCropGeometry();
+    syncZoomControl();
   }
 
   async function loadPhoto(file) {
@@ -1427,6 +1511,7 @@
     cleanupSourceImage();
     state.sourceFile = file;
     state.zoom = 1;
+    state.sourceRotation = 0;
     state.processed = false;
     state.sourceObjectUrl = URL.createObjectURL(file);
     const image = new Image();
@@ -1452,6 +1537,7 @@
     state.sourceObjectUrl = null;
     state.sourceImage = null;
     state.sourceFile = null;
+    state.sourceRotation = 0;
     state.processed = false;
     state.exportCanvas = null;
   }
@@ -1732,11 +1818,36 @@
 
   function bindEvents() {
     document.querySelectorAll("[data-language]").forEach(button => {
-      button.addEventListener("click", () => applyLanguage(button.dataset.language));
+      button.addEventListener("click", () => {
+        applyLanguage(button.dataset.language);
+        setAccountMenuOpen(false);
+      });
     });
     els.loginButton.addEventListener("click", beginOAuth);
-    els.logoutButton.addEventListener("click", logout);
-    els.profileSettingsButton.addEventListener("click", () => setProfileSettingsOpen(state.viewMode !== "profile"));
+    els.accountMenuButton.addEventListener("click", () => {
+      setAccountMenuOpen(els.accountMenu.classList.contains("hidden"));
+    });
+    els.logoutButton.addEventListener("click", () => {
+      setAccountMenuOpen(false);
+      logout();
+    });
+    els.profileSettingsButton.addEventListener("click", () => {
+      setAccountMenuOpen(false);
+      setProfileSettingsOpen(state.viewMode !== "profile");
+    });
+    els.profileBackButton.addEventListener("click", () => setProfileSettingsOpen(false));
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest(".account-area")) setAccountMenuOpen(false);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !els.accountMenu.classList.contains("hidden")) {
+        setAccountMenuOpen(false);
+        els.accountMenuButton.focus();
+      }
+    });
+    document.querySelectorAll(".workspace-nav-button").forEach(button => {
+      button.addEventListener("click", () => setWorkspaceSection(button.dataset.workspace));
+    });
     els.retryBootstrapButton.addEventListener("click", bootApplication);
     els.closePhotoPreviewButton.addEventListener("click", () => els.photoPreviewDialog.close());
     els.cancelDeleteButton.addEventListener("click", () => els.deleteConfirmDialog.close());
@@ -1766,11 +1877,16 @@
       }
     });
     els.photoPreviewStage.addEventListener("pointercancel", () => { previewGestureStart = null; });
-    window.addEventListener("resize", () => {
+    const refitOpenPhotoPreview = () => {
       if (!els.photoPreviewDialog.open || !els.photoPreviewImage.complete) return;
       const photo = state.previewItems[state.previewIndex];
-      if (photo) fitPhotoPreviewImage(photo);
+      if (photo) requestAnimationFrame(() => fitPhotoPreviewImage(photo));
+    };
+    window.addEventListener("resize", () => {
+      updateWorkspaceSection();
+      refitOpenPhotoPreview();
     });
+    window.visualViewport?.addEventListener("resize", refitOpenPhotoPreview);
     document.addEventListener("keydown", event => {
       if (!els.photoPreviewDialog.open) return;
       if (event.key === "ArrowLeft") {
@@ -1791,13 +1907,13 @@
       els.photoPreviewImage.onerror = null;
       els.photoPreviewImage.onload = null;
       els.photoPreviewImage.classList.remove("is-rotated");
-      els.photoPreviewImage.style.maxWidth = "";
-      els.photoPreviewImage.style.maxHeight = "";
+      els.photoPreviewImage.style.width = "";
+      els.photoPreviewImage.style.height = "";
       state.previewItems = [];
       state.previewIndex = -1;
     });
     els.photoInput.addEventListener("change", event => loadPhoto(event.target.files && event.target.files[0]));
-    document.querySelectorAll(".orientation-button").forEach(button => button.addEventListener("click", () => setOrientation(button.dataset.orientation)));
+    document.querySelectorAll(".orientation-button[data-orientation]").forEach(button => button.addEventListener("click", () => setOrientation(button.dataset.orientation)));
     document.querySelectorAll(".library-tab").forEach(button => button.addEventListener("click", () => setLibraryOrientation(button.dataset.library)));
 
     els.displayProfile.addEventListener("change", () => {
@@ -1822,25 +1938,19 @@
       state.shadowStrength = Number(els.shadowSlider.value);
       els.shadowValue.textContent = `${state.shadowStrength}%`;
     });
+    els.resetZoomButton.addEventListener("click", resetZoomToDefault);
     els.resetThresholdButton.addEventListener("click", resetThresholdToDefault);
     els.resetShadowButton.addEventListener("click", resetShadowToDefault);
     els.processButton.addEventListener("click", processPhoto);
     els.saveButton.addEventListener("click", saveProcessedPhoto);
     els.cancelPhotoButton.addEventListener("click", resetPhotoFlow);
     els.startOverButton.addEventListener("click", resetPhotoFlow);
+    els.rotatePhotoLeftButton.addEventListener("click", () => rotateSourcePhoto(-90));
+    els.rotatePhotoRightButton.addEventListener("click", () => rotateSourcePhoto(90));
     els.editAgainButton.addEventListener("click", () => {
       if (!state.sourceImage) return;
       els.processedPanel.classList.add("hidden");
       els.editor.classList.remove("hidden");
-    });
-    els.refreshButton.addEventListener("click", syncLibrary);
-    els.rebuildListButton.addEventListener("click", async () => {
-      try {
-        await persistWorkspace();
-        setStatus("Списки та config.json перезаписано.");
-      } catch (error) {
-        setStatus(`Не вдалося оновити списки: ${error.message}`, true, true);
-      }
     });
     els.copyConfigUrl.addEventListener("click", () => {
       if (state.configUrl) copyText(directDownloadUrl(state.configUrl), "URL config.json скопійовано.");
@@ -1899,8 +2009,9 @@
       const nextZoom = Math.max(1, Math.min(3, gesture.startZoom * distance / gesture.startDistance));
       state.zoom = nextZoom;
       state.drawScale = state.baseScale * state.zoom;
-      state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
-      state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+      const sourceSize = getRotatedSourceDimensions();
+      state.drawingWidth = sourceSize.width * state.drawScale;
+      state.drawingHeight = sourceSize.height * state.drawScale;
       state.offsetX = centerX - gesture.anchorImageX * state.drawScale;
       state.offsetY = centerY - gesture.anchorImageY * state.drawScale;
       clampCropOffset();
@@ -1962,8 +2073,9 @@
     const imageY = (anchorY - state.offsetY) / state.drawScale;
     state.zoom = nextZoom;
     state.drawScale = state.baseScale * state.zoom;
-    state.drawingWidth = state.sourceImage.naturalWidth * state.drawScale;
-    state.drawingHeight = state.sourceImage.naturalHeight * state.drawScale;
+    const sourceSize = getRotatedSourceDimensions();
+    state.drawingWidth = sourceSize.width * state.drawScale;
+    state.drawingHeight = sourceSize.height * state.drawScale;
     state.offsetX = anchorX - imageX * state.drawScale;
     state.offsetY = anchorY - imageY * state.drawScale;
     clampCropOffset();
