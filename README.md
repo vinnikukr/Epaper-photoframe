@@ -36,6 +36,7 @@ The Dropbox App is created once by the project owner. All users use the same App
    - `sharing.write`
 6. On the **Settings** tab, copy the **App Key** and enable **Allow public clients** for PKCE.
 7. After publishing the site on GitHub Pages, add its Redirect URI. For local testing, you can also add `http://localhost:8080/`.
+8. If other people need to use the app, enable **Enable additional users** in the **Development users** section on the **Settings** tab. Otherwise, other Dropbox accounts will not be able to authorize the app.
 
 Only the public App Key needs to be specified in `config.js`:
 
@@ -219,6 +220,8 @@ This table matches my wiring. Wire colors are included as a personal assembly re
 | RES | GPIO26 | White |
 | BUSY | GPIO25 | Purple |
 | PWR | GPIO19 | Brown (this pin is available only on the Waveshare Driver HAT) |
+
+Universal Waveshare Driver HAT: when using this board, the display power must also be controlled via its PWR pin (GPIO19). The corresponding epaper_power GPIO switch and its calls are already included in the YAML examples. This block is not required when using other driver boards.
 
 ### Buttons
 
